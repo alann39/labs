@@ -2,7 +2,7 @@
 // Strategy: network-first for documents/scripts/manifest (so weekly bank
 // updates land immediately when online, cache fallback when offline),
 // cache-first for icons. Bump CACHE_VERSION to force a clean cache.
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const CACHE = "simulasi-skd-" + CACHE_VERSION;
 const PRECACHE = [
   "./",
