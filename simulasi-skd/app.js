@@ -207,26 +207,39 @@ function topicsOf(sec){
 function renderPickers(){
   $("section-picker").classList.toggle("hidden", selMode==="full");
   $("topic-picker").classList.toggle("hidden", selMode!=="topic");
-  var sc = $("section-chips"); sc.innerHTML="";
+  /* bagian: segmented control */
+  var seg = $("section-seg"); seg.innerHTML="";
   SECTION_ORDER.forEach(function(sec){
     var b=document.createElement("button");
-    b.className="chip"; b.setAttribute("role","radio");
+    b.className="seg"; b.setAttribute("role","radio");
     b.setAttribute("aria-checked", sec===selSection ? "true":"false");
-    b.innerHTML = icon(SECTION_ICONS[sec],15)+sec+" <small>"+SECTIONS[sec].count+" soal · PG "+SECTIONS[sec].pg+"</small>";
-    b.onclick=function(){ selSection=sec; selTopic=null; renderPickers(); };
-    sc.appendChild(b);
+    b.setAttribute("aria-label", sec+" — "+SECTIONS[sec].full);
+    b.innerHTML = icon(SECTION_ICONS[sec],16)+sec;
+    b.onclick=function(){ selSection=sec; selTopic=null; closeTopicSelect(false); renderPickers(); };
+    seg.appendChild(b);
   });
+  var S = SECTIONS[selSection];
+  $("section-meta").textContent = S.full+" · "+S.count+" soal · "+S.minutes+" menit · PG "+S.pg;
+  /* topik: select kustom */
   if(selMode==="topic"){
     var topics = topicsOf(selSection);
     if(!selTopic || !topics.some(function(t){return t.name===selTopic;})) selTopic = topics[0].name;
-    var tc = $("topic-chips"); tc.innerHTML="";
-    topics.forEach(function(t){
-      var b=document.createElement("button");
-      b.className="chip"; b.setAttribute("role","radio");
-      b.setAttribute("aria-checked", t.name===selTopic ? "true":"false");
-      b.innerHTML = icon("hash",14)+esc(t.name)+" <small>"+t.count+" soal</small>";
-      b.onclick=function(){ selTopic=t.name; renderPickers(); };
-      tc.appendChild(b);
+    var sel = topics.filter(function(t){return t.name===selTopic;})[0];
+    $("topic-select-name").textContent = sel.name;
+    $("topic-select-count").textContent = sel.count+" soal";
+    var lb = $("topic-listbox"); lb.innerHTML="";
+    topics.forEach(function(t, i){
+      var o=document.createElement("div");
+      o.className="select-opt"; o.id="topic-opt-"+i;
+      o.setAttribute("role","option");
+      o.setAttribute("aria-selected", t.name===selTopic ? "true":"false");
+      o.setAttribute("tabindex","-1");
+      o.setAttribute("data-topic", t.name);
+      o.innerHTML = '<span class="opt-check">'+icon("check",16)+'</span>'
+        +'<span class="opt-name">'+esc(t.name)+'</span>'
+        +'<span class="opt-count">'+t.count+' soal</span>';
+      o.onclick=function(){ chooseTopic(t.name); };
+      lb.appendChild(o);
     });
   }
   var label = selMode==="full" ? "Mulai simulasi SKD penuh"
@@ -234,9 +247,87 @@ function renderPickers(){
     : "Mulai latihan "+selTopic;
   $("btn-start").innerHTML = icon("play",17)+esc(label);
 }
+function chooseTopic(name){
+  selTopic = name;
+  closeTopicSelect(true);
+  renderPickers();
+}
+/* ---------- topic select: buka/tutup + keyboard listbox ---------- */
+function topicSelectOpen(){ return !$("topic-pop").classList.contains("hidden"); }
+function openTopicSelect(focusSelected){
+  if(topicSelectOpen()) return;
+  $("topic-pop").classList.remove("hidden");
+  $("topic-select").setAttribute("aria-expanded","true");
+  document.body.classList.add("select-open");
+  if(focusSelected){
+    var cur = $("topic-listbox").querySelector('[aria-selected="true"]')
+      || $("topic-listbox").querySelector(".select-opt");
+    if(cur) cur.focus();
+  }
+}
+function closeTopicSelect(returnFocus){
+  if(!topicSelectOpen()) return;
+  $("topic-pop").classList.add("hidden");
+  $("topic-select").setAttribute("aria-expanded","false");
+  document.body.classList.remove("select-open");
+  if(returnFocus) $("topic-select").focus();
+}
+$("topic-select").addEventListener("click", function(){
+  if(topicSelectOpen()) closeTopicSelect(false);
+  else openTopicSelect(true);
+});
+$("topic-select").addEventListener("keydown", function(e){
+  if(e.key==="ArrowDown" || e.key==="ArrowUp"){
+    e.preventDefault();
+    openTopicSelect(true);
+  }
+});
+$("topic-pop-close").addEventListener("click", function(){ closeTopicSelect(true); });
+$("topic-select-backdrop").addEventListener("click", function(){ closeTopicSelect(true); });
+$("topic-listbox").addEventListener("keydown", function(e){
+  var opts = Array.prototype.slice.call($("topic-listbox").querySelectorAll(".select-opt"));
+  var i = opts.indexOf(document.activeElement);
+  function focusAt(j){
+    j = Math.max(0, Math.min(opts.length-1, j));
+    if(opts[j]) opts[j].focus();
+  }
+  if(e.key==="ArrowDown"){ e.preventDefault(); focusAt(i+1); }
+  else if(e.key==="ArrowUp"){ e.preventDefault(); focusAt(i-1); }
+  else if(e.key==="Home"){ e.preventDefault(); focusAt(0); }
+  else if(e.key==="End"){ e.preventDefault(); focusAt(opts.length-1); }
+  else if(e.key==="Enter" || e.key===" "){
+    e.preventDefault();
+    if(opts[i]) chooseTopic(opts[i].getAttribute("data-topic"));
+  }
+  else if(e.key==="Escape"){ e.preventDefault(); closeTopicSelect(true); }
+  else if(e.key==="Tab"){ closeTopicSelect(false); }
+  else if(e.key.length===1){
+    var ch = e.key.toLowerCase();
+    for(var k=1;k<=opts.length;k++){
+      var cand = opts[(i+k)%opts.length];
+      if(cand.getAttribute("data-topic").toLowerCase().indexOf(ch)===0){ cand.focus(); break; }
+    }
+  }
+});
+document.addEventListener("click", function(e){
+  if(topicSelectOpen() && !$("topic-select-wrap").contains(e.target)) closeTopicSelect(false);
+});
+/* segmented: panah kiri/kanan pindah + memilih */
+$("section-seg").addEventListener("keydown", function(e){
+  if(e.key!=="ArrowRight" && e.key!=="ArrowLeft") return;
+  var i = SECTION_ORDER.indexOf(selSection);
+  i = (i + (e.key==="ArrowRight" ? 1 : -1) + SECTION_ORDER.length) % SECTION_ORDER.length;
+  e.preventDefault();
+  selSection = SECTION_ORDER[i]; selTopic = null;
+  closeTopicSelect(false);
+  renderPickers();
+  var btns = $("section-seg").querySelectorAll(".seg");
+  if(btns[i]) btns[i].focus();
+});
 ["full","section","topic"].forEach(function(m){
   $("mode-"+m).onclick=function(){
     selMode=m;
+    closeTopicSelect(false);
     ["full","section","topic"].forEach(function(x){ $("mode-"+x).setAttribute("aria-checked", x===m?"true":"false"); });
     renderPickers();
   };
@@ -481,6 +572,10 @@ document.addEventListener("keydown", function(e){
   }
   if(drawerOpen()){
     if(e.key === "Escape") closeDrawer(true);
+    return;
+  }
+  if(topicSelectOpen()){
+    if(e.key === "Escape") closeTopicSelect(true);
     return;
   }
   if(!session || session.finished || $("screen-quiz").classList.contains("hidden")) return;

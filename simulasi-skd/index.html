@@ -49,9 +49,12 @@
   :focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
   [tabindex="-1"]:focus{outline:none}
   @media (hover:hover){
-    .mode:hover,.chip:hover,.opt:hover,.sectab:hover{border-color:var(--border-strong)}
-    .mode[aria-checked="true"]:hover,.chip[aria-checked="true"]:hover,
+    .chip:hover,.opt:hover,.sectab:hover,.select-btn:hover{border-color:var(--border-strong)}
+    .chip[aria-checked="true"]:hover,
     .opt[aria-checked="true"]:hover,.sectab.active:hover{border-color:var(--accent)}
+    .mode[aria-checked="false"]:hover{background:var(--surface-muted)}
+    .seg[aria-checked="false"]:hover{color:var(--foreground)}
+    .select-opt:hover{background:var(--surface-muted)}
     .gnum:hover{border-color:var(--border-strong);color:var(--foreground)}
     .btn:hover{filter:brightness(1.06)}
     .btn.ghost:hover{filter:none;background:var(--surface-muted)}
@@ -73,22 +76,75 @@
   .fact b{display:block;font-size:22px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
   .fact span{font-size:12px;color:var(--text-muted)}
   @media (max-width:430px){.stats{grid-template-columns:repeat(2,1fr)}}
-  .mode{position:relative;display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--surface);
-    border:1px solid var(--border);border-radius:var(--radius-panel);
-    padding:18px 104px 18px 20px;margin:0;
-    transition:border-color .15s ease,background .15s ease}
-  .mode::before{content:"";position:absolute;right:20px;top:50%;transform:translateY(-50%);
+  @media (max-width:400px){.mode-meta{font-size:12px}}
+  /* mode: satu daftar radio berkelompok, baris dipisah garis rambut */
+  .mode-list{background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius-panel);overflow:hidden}
+  .mode{position:relative;display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;
+    border:0;border-radius:0;padding:14px 80px 14px 14px;margin:0;min-height:64px;
+    transition:background .15s ease}
+  .mode::before{content:"";position:absolute;right:16px;top:50%;transform:translateY(-50%);
     width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border-strong);transition:border-color .15s ease}
   .mode[aria-checked="true"]::before{border-color:var(--accent)}
-  .mode[aria-checked="true"]::after{content:"";position:absolute;right:25px;top:50%;transform:translateY(-50%);
+  .mode[aria-checked="true"]::after{content:"";position:absolute;right:21px;top:50%;transform:translateY(-50%);
     width:10px;height:10px;border-radius:50%;background:var(--accent)}
-  .mode b{font-size:16px;font-weight:500;display:block}
+  .mode b{font-size:16px;font-weight:500;display:block;line-height:1.3}
   .mode .mode-ic{color:var(--text-secondary);flex:0 0 auto;display:flex}
   .mode[aria-checked="true"] .mode-ic{color:var(--accent-strong)}
-  .mode p{margin:4px 0 0;color:var(--text-secondary);font-size:14px;line-height:1.5}
-  .mode[aria-checked="true"]{border-color:var(--accent);background:var(--accent-subtle)}
+  .mode[aria-checked="true"]{background:var(--accent-subtle)}
   .picker-label{font-size:14px;font-weight:500;margin:20px 0 8px}
-  .topics{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 20px}
+
+  /* bagian: segmented control satu trek, tiga segmen sama lebar */
+  .segmented{display:flex;gap:4px;background:var(--surface-muted);
+    border:1px solid var(--border-subtle);border-radius:16px;padding:4px}
+  .seg{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    background:transparent;border:1px solid transparent;border-radius:12px;
+    padding:8px 4px;min-height:44px;font-size:15px;font-weight:500;color:var(--text-secondary);
+    transition:background .15s ease,color .15s ease,border-color .15s ease}
+  .seg .ic{color:var(--text-muted)}
+  .seg[aria-checked="true"]{background:var(--accent-subtle);border-color:var(--accent);color:var(--accent-strong)}
+  .seg[aria-checked="true"] .ic{color:var(--accent-strong)}
+  .section-meta{font-size:13px;color:var(--text-muted);margin:8px 2px 0;font-variant-numeric:tabular-nums}
+
+  /* topik: select kustom (tombol + listbox; bottom sheet di HP) */
+  .select-wrap{position:relative}
+  .select-btn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-control);
+    padding:12px 16px;min-height:52px;font-size:15px;
+    transition:border-color .15s ease,background .15s ease}
+  .select-btn .sel-name{flex:1;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .select-btn .sel-count{color:var(--text-muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .select-btn .sel-chev{color:var(--text-muted);flex:0 0 auto;display:flex;transition:transform .15s ease}
+  .select-btn[aria-expanded="true"]{border-color:var(--accent)}
+  .select-btn[aria-expanded="true"] .sel-chev{transform:rotate(180deg)}
+  .select-pop{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:45;
+    background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-panel);
+    box-shadow:var(--shadow-floating);padding:6px;animation:dlgin .18s ease-out}
+  .select-head{display:none}
+  .select-list{max-height:min(320px,60dvh);overflow-y:auto;overscroll-behavior:contain}
+  .select-opt{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;
+    border-radius:14px;cursor:pointer;font-size:15px}
+  .select-opt .opt-check{flex:0 0 20px;display:flex;justify-content:center;color:var(--accent-strong);visibility:hidden}
+  .select-opt .opt-name{flex:1;min-width:0}
+  .select-opt .opt-count{color:var(--text-muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .select-opt[aria-selected="true"]{color:var(--accent-strong);font-weight:500}
+  .select-opt[aria-selected="true"] .opt-check{visibility:visible}
+  .select-opt[aria-selected="true"] .opt-count{color:inherit;opacity:.75}
+  .select-opt:focus,.select-opt.active{background:var(--surface-muted);outline:none}
+  .select-backdrop{display:none}
+  @media (max-width:640px){
+    .select-backdrop{display:block;position:fixed;inset:0;z-index:44;background:rgba(9,9,11,.5);
+      opacity:0;visibility:hidden;transition:opacity .18s ease,visibility 0s .18s}
+    body.select-open .select-backdrop{opacity:1;visibility:visible;transition:opacity .18s ease}
+    body.select-open{overflow:hidden}
+    .select-pop{position:fixed;left:12px;right:12px;top:auto;z-index:46;
+      bottom:max(12px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+      padding:10px 6px calc(6px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    .select-head{display:flex;align-items:center;gap:8px;padding:2px 12px 8px}
+    .select-head h3{flex:1;font-size:15px;font-weight:500;margin:0}
+    .select-head .iconbtn{width:40px;height:40px;min-height:40px;margin:-4px -6px -4px 0}
+    .select-list{max-height:min(420px,65dvh)}
+  }
   .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-pill);
     padding:8px 16px;font-size:14px;min-height:44px;
     transition:border-color .15s ease,background .15s ease}
@@ -194,6 +250,7 @@
   /* ---------- mobile: sidebar becomes a drawer ---------- */
   @media (max-width:899px){
     .wrap{padding:24px 16px 48px}
+    h1{font-size:30px}
     .quiz-layout{display:block}
     .quizbar .btn-list{display:inline-flex}
     .sidebar .btn-close-sidebar{display:inline-flex}
@@ -272,20 +329,17 @@
   .head-row h1,.head-row h2{flex:1;margin-bottom:0}
   .head-row{margin-bottom:12px}
   .head-row h1{margin:8px 0}
-  .meta-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 28px}
-  .mchip{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);
-    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-pill);padding:5px 12px}
-  .mchip .ic{color:var(--text-muted)}
-  .mode-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .mode-meta span{font-size:12px;color:var(--text-muted);background:var(--surface-muted);
-    border-radius:var(--radius-pill);padding:3px 10px;font-variant-numeric:tabular-nums}
-  .mode[aria-checked="true"] .mode-meta span{background:var(--surface)}
-  .mode-row{position:relative;margin:0 0 12px}
+  .meta-line{font-size:13px;color:var(--text-muted);margin:0 0 24px;font-variant-numeric:tabular-nums}
+  .mode-meta{display:block;font-size:13px;color:var(--text-muted);margin-top:2px;
+    line-height:1.4;font-variant-numeric:tabular-nums}
+  .mode-row{position:relative}
+  .mode-row + .mode-row{border-top:1px solid var(--border-subtle)}
+  #btn-start{margin-top:24px}
   .iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:44px;
     background:transparent;border:1px solid transparent;border-radius:50%;color:var(--text-muted);padding:0;
     transition:background .15s ease,color .15s ease}
   .iconbtn.bordered{background:var(--surface);border-color:var(--border);color:var(--text-secondary)}
-  .mode-row .mode-info{position:absolute;right:42px;top:50%;transform:translateY(-50%);z-index:1}
+  .mode-row .mode-info{position:absolute;right:34px;top:50%;transform:translateY(-50%);z-index:1}
   @media (hover:hover){.iconbtn:hover{background:var(--surface-muted);color:var(--foreground)}}
   [data-tip]{position:relative}
   @media (hover:hover){
@@ -312,7 +366,6 @@
   .pop-legend span{display:flex;align-items:center;gap:10px}
   .pop-legend i{width:14px;height:14px;border-radius:4px;flex:0 0 auto}
   @media (max-width:640px){
-    .mode{padding-right:96px}
     .popover{left:12px !important;right:12px;top:auto !important;
       bottom:max(12px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));width:auto}
   }
@@ -343,8 +396,8 @@
   .dialog p{color:var(--text-secondary);margin:0 0 20px}
   .dialog .actions{margin:0}
   @media (prefers-reduced-motion: reduce){
-    .bar i,.sidebar,.backdrop{transition:none}
-    .q-body.swap,.dialog,.popover,.timer.critical{animation:none}
+    .bar i,.sidebar,.backdrop,.select-backdrop,.select-btn .sel-chev{transition:none}
+    .q-body.swap,.dialog,.popover,.select-pop,.timer.critical{animation:none}
   }
 </style>
 </head>
@@ -357,20 +410,15 @@
       <h1>Simulasi SKD CPNS</h1>
       <button class="iconbtn bordered" data-dialog="cara" aria-haspopup="dialog" aria-label="Cara kerja simulasi" data-tip="Cara kerja simulasi"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
     </div>
-    <div class="meta-row" aria-label="Ringkasan">
-      <span class="mchip"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22h18"/><path d="M6 18v-7M10 18v-7M14 18v-7M18 18v-7"/><path d="m12 2 8 5H4l8-5z"/></svg>TWK</span>
-      <span class="mchip"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></svg>TIU</span>
-      <span class="mchip"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>TKP</span>
-      <span class="mchip"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Kurikulum SKD 2026</span>
-      <span class="mchip"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>Bank 405 soal</span>
-    </div>
+    <p class="meta-line">TWK &middot; TIU &middot; TKP &mdash; Kurikulum SKD 2026 &middot; Bank 405 soal</p>
 
     <h2>Pilih mode latihan</h2>
+    <div class="mode-list" role="radiogroup" aria-label="Pilih mode latihan">
     <div class="mode-row">
       <button class="mode" id="mode-full" role="radio" aria-checked="true">
         <span class="mode-ic"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span>
         <span><b>Simulasi SKD penuh</b>
-        <span class="mode-meta"><span>110 soal</span><span>100 menit</span><span>PG 65 · 80 · 166</span></span></span>
+        <span class="mode-meta">110 soal &middot; 100 mnt &middot; PG 65/80/166</span></span>
       </button>
       <button class="iconbtn mode-info" data-pop="mode-full" aria-haspopup="dialog" aria-expanded="false" aria-label="Tentang simulasi SKD penuh" data-tip="Tentang mode ini"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
     </div>
@@ -378,7 +426,7 @@
       <button class="mode" id="mode-section" role="radio" aria-checked="false">
         <span class="mode-ic"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></svg></span>
         <span><b>Simulasi per bagian</b>
-        <span class="mode-meta"><span>TWK 30 · 30 mnt</span><span>TIU 35 · 35 mnt</span><span>TKP 45 · 30 mnt</span></span></span>
+        <span class="mode-meta">Satu bagian &middot; 30&ndash;45 soal &middot; PG</span></span>
       </button>
       <button class="iconbtn mode-info" data-pop="mode-section" aria-haspopup="dialog" aria-expanded="false" aria-label="Tentang simulasi per bagian" data-tip="Tentang mode ini"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
     </div>
@@ -386,18 +434,34 @@
       <button class="mode" id="mode-topic" role="radio" aria-checked="false">
         <span class="mode-ic"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span>
         <span><b>Latihan per topik</b>
-        <span class="mode-meta"><span>Tanpa hitung mundur</span><span>Koreksi langsung</span></span></span>
+        <span class="mode-meta">Tanpa timer &middot; koreksi langsung</span></span>
       </button>
       <button class="iconbtn mode-info" data-pop="mode-topic" aria-haspopup="dialog" aria-expanded="false" aria-label="Tentang latihan per topik" data-tip="Tentang mode ini"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
     </div>
+    </div>
 
     <div id="section-picker" class="hidden">
-      <p class="picker-label">Pilih bagian</p>
-      <div class="topics" id="section-chips" role="radiogroup" aria-label="Pilih bagian"></div>
+      <p class="picker-label" id="section-label">Pilih bagian</p>
+      <div class="segmented" id="section-seg" role="radiogroup" aria-labelledby="section-label"></div>
+      <p class="section-meta" id="section-meta"></p>
     </div>
     <div id="topic-picker" class="hidden">
-      <p class="picker-label">Pilih topik</p>
-      <div class="topics" id="topic-chips" role="radiogroup" aria-label="Pilih topik"></div>
+      <p class="picker-label" id="topic-label">Pilih topik</p>
+      <div class="select-wrap" id="topic-select-wrap">
+        <button class="select-btn" id="topic-select" aria-haspopup="listbox" aria-expanded="false" aria-controls="topic-listbox" aria-labelledby="topic-label topic-select-name">
+          <span class="sel-name" id="topic-select-name"></span>
+          <span class="sel-count" id="topic-select-count"></span>
+          <span class="sel-chev"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+        </button>
+        <div class="select-backdrop" id="topic-select-backdrop"></div>
+        <div class="select-pop hidden" id="topic-pop">
+          <div class="select-head">
+            <h3>Pilih topik</h3>
+            <button class="iconbtn" id="topic-pop-close" aria-label="Tutup pilihan topik"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+          </div>
+          <div class="select-list" id="topic-listbox" role="listbox" aria-labelledby="topic-label"></div>
+        </div>
+      </div>
     </div>
 
     <button class="btn" id="btn-start"></button>
