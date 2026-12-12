@@ -9,7 +9,18 @@ var SECTION_ORDER = ["TWK","TIU","TKP"];
 var LETTERS = ["A","B","C","D","E"];
 
 function $(id){return document.getElementById(id);}
-function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+/* Acak sungguhan tiap sesi: crypto bila tersedia, Math.random sebagai cadangan. */
+function randFloat(){
+  try{
+    if(window.crypto && window.crypto.getRandomValues){
+      var buf=new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return buf[0]/4294967296;
+    }
+  }catch(e){}
+  return Math.random();
+}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(randFloat()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function fmtTime(sec){sec=Math.max(0,Math.round(sec));var m=Math.floor(sec/60),s=sec%60;return m+":"+(s<10?"0":"")+s;}
 /* ---------- icons (Lucide-style inline SVG) ---------- */
@@ -37,7 +48,63 @@ function icon(name, size){
 }
 
 
-/* ---------- sampling: topic-balanced, no repetition ---------- */
+/* ---------- sampling: topic-balanced, acak tiap sesi, anti-repeat antar sesi ----------
+   Riwayat id soal yang sudah muncul disimpan per bagian (localStorage, dengan
+   cadangan memori bila storage diblokir). Soal yang belum pernah muncul diambil
+   duluan; soal lama hanya dipakai lagi bila bank bagian itu sudah habis, dan
+   yang paling lama tidak muncul didahulukan. Begitu seluruh bank satu bagian
+   sudah terpakai, riwayat direset menyisakan soal sesi terakhir, jadi sesi
+   berikutnya tetap menghindari soal yang baru saja dikerjakan. */
+var SEEN_KEY = "simulasi-skd-seen-v1";
+var seenCache = null;
+function loadSeen(){
+  if(seenCache) return seenCache;
+  seenCache = {TWK:[], TIU:[], TKP:[]};
+  try{
+    var raw = window.localStorage.getItem(SEEN_KEY);
+    if(raw){
+      var parsed = JSON.parse(raw);
+      SECTION_ORDER.forEach(function(sec){
+        if(!parsed || !Array.isArray(parsed[sec])) return;
+        var valid = {};
+        BANKS[sec].forEach(function(q){ valid[q.id] = true; });
+        var kept = {};
+        seenCache[sec] = parsed[sec].filter(function(id){
+          if(!valid[id] || kept[id]) return false;
+          kept[id] = true;
+          return true;
+        });
+      });
+    }
+  }catch(e){}
+  return seenCache;
+}
+function saveSeen(){
+  try{ window.localStorage.setItem(SEEN_KEY, JSON.stringify(seenCache)); }catch(e){}
+}
+function recordSeen(sec, picked){
+  var pickedIds = picked.map(function(q){ return q.id; });
+  var seen = loadSeen()[sec].filter(function(id){ return pickedIds.indexOf(id) < 0; })
+    .concat(pickedIds);
+  if(seen.length >= BANKS[sec].length) seen = pickedIds.slice();
+  loadSeen()[sec] = seen;
+  saveSeen();
+}
+/* Pisahkan pool: yang belum pernah muncul (diacak), dan yang sudah muncul
+   dari yang paling lama tidak terlihat, dengan jitter acak agar tidak kaku. */
+function freshParts(sec, pool){
+  var seen = loadSeen()[sec], rank = {};
+  seen.forEach(function(id, i){ rank[id] = i; });
+  var unseen = [], seenQs = [];
+  pool.forEach(function(q){
+    if(rank[q.id] === undefined) unseen.push(q); else seenQs.push(q);
+  });
+  shuffle(unseen);
+  var jitter = Math.max(4, seen.length * 0.3), key = {};
+  seenQs.forEach(function(q){ key[q.id] = rank[q.id] + randFloat() * jitter; });
+  seenQs.sort(function(a, b){ return key[a.id] - key[b.id]; });
+  return {unseen:unseen, seen:seenQs, rank:rank};
+}
 function sampleSection(sec, n){
   var bank = BANKS[sec], byTopic = {}, topics = [];
   bank.forEach(function(q){ if(!byTopic[q.topik]){byTopic[q.topik]=[];topics.push(q.topik);} byTopic[q.topik].push(q); });
@@ -49,14 +116,62 @@ function sampleSection(sec, n){
   alloc.slice().sort(function(a,b){return b.frac-a.frac;}).forEach(function(a){
     if(assigned<n && a.take<byTopic[a.topic].length){a.take++;assigned++;}
   });
+  alloc.forEach(function(a){ a.parts = freshParts(sec, byTopic[a.topic]); });
+  var totalUnseen = alloc.reduce(function(s,a){ return s + a.parts.unseen.length; }, 0);
   var picked = [];
-  alloc.forEach(function(a){ picked = picked.concat(shuffle(byTopic[a.topic].slice()).slice(0,a.take)); });
+  if(totalUnseen >= n){
+    /* Cukup soal baru: sesi ini murni soal yang belum pernah muncul. Bila satu
+       topik kehabisan soal baru, jatahnya digeser ke topik yang masih punya
+       surplus, jadi komposisi tetap kurang lebih seimbang. */
+    alloc.forEach(function(a){ a.take = Math.min(a.take, a.parts.unseen.length); });
+    var deficit = n - alloc.reduce(function(s,a){ return s + a.take; }, 0);
+    while(deficit > 0){
+      var surplus = alloc.filter(function(a){ return a.take < a.parts.unseen.length; });
+      if(!surplus.length) break;
+      var totalSurplus = surplus.reduce(function(s,a){ return s + (a.parts.unseen.length - a.take); }, 0);
+      var roll = randFloat() * totalSurplus, chosen = surplus[surplus.length - 1];
+      for(var i = 0; i < surplus.length; i++){
+        roll -= surplus[i].parts.unseen.length - surplus[i].take;
+        if(roll < 0){ chosen = surplus[i]; break; }
+      }
+      chosen.take++;
+      deficit--;
+    }
+    alloc.forEach(function(a){ picked = picked.concat(a.parts.unseen.slice(0, a.take)); });
+  } else {
+    /* Bank hampir habis: ambil semua soal baru, sisanya diisi soal lama yang
+       paling lama tidak muncul. */
+    var seenPool = [];
+    alloc.forEach(function(a){
+      picked = picked.concat(a.parts.unseen);
+      a.parts.seen.forEach(function(q){ seenPool.push({q:q, rank:a.parts.rank[q.id]}); });
+    });
+    var jitter = Math.max(4, loadSeen()[sec].length * 0.3);
+    seenPool.forEach(function(x){ x.key = x.rank + randFloat() * jitter; });
+    seenPool.sort(function(a, b){ return a.key - b.key; });
+    picked = picked.concat(seenPool.slice(0, n - picked.length).map(function(x){ return x.q; }));
+  }
+  recordSeen(sec, picked);
   return shuffle(picked);
+}
+/* Latihan per topik memakai semua soal topik itu: yang belum pernah muncul
+   tampil duluan, sisanya diacak, jadi urutannya beda tiap sesi. */
+function sampleTopic(sec, topic){
+  var pool = BANKS[sec].filter(function(q){ return q.topik === topic; });
+  var seen = loadSeen()[sec], rank = {};
+  seen.forEach(function(id, i){ rank[id] = i; });
+  var unseen = [], seenQs = [];
+  pool.forEach(function(q){
+    if(rank[q.id] === undefined) unseen.push(q); else seenQs.push(q);
+  });
+  var ordered = shuffle(unseen).concat(shuffle(seenQs));
+  recordSeen(sec, ordered);
+  return ordered;
 }
 function prepare(q, sec){
   var order = shuffle([0,1,2,3,4]);
   var item = {
-    section:sec, topik:q.topik, soal:q.soal, pembahasan:q.pembahasan,
+    id:q.id, section:sec, topik:q.topik, soal:q.soal, pembahasan:q.pembahasan,
     pilihan:order.map(function(i){return q.pilihan[i];}),
     answer:null, flagged:false, locked:false
   };
@@ -140,7 +255,7 @@ function startSession(mode, section, topic){
     sampleSection(section, SECTIONS[section].count).forEach(function(q){ items.push(prepare(q,section)); });
     limitSec = SECTIONS[section].minutes*60;
   } else {
-    shuffle(BANKS[section].filter(function(q){return q.topik===topic;}).slice())
+    sampleTopic(section, topic)
       .forEach(function(q){ items.push(prepare(q,section)); });
   }
   session = {mode:mode, section:section, topic:topic, items:items, idx:0,
