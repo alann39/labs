@@ -849,3 +849,26 @@ $("info-ok").onclick = closeInfoDialog;
 $("info-overlay").addEventListener("click", function(e){ if(e.target === $("info-overlay")) closeInfoDialog(); });
 
 renderPickers();
+
+/* ---------- PWA: install prompt + service worker (aman kalau file-nya belum ada) ---------- */
+var deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", function(e){
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  $("btn-install").classList.remove("hidden");
+});
+$("btn-install").onclick = function(){
+  if(!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(function(){
+    deferredInstallPrompt = null;
+    $("btn-install").classList.add("hidden");
+  }).catch(function(){});
+};
+window.addEventListener("appinstalled", function(){
+  deferredInstallPrompt = null;
+  $("btn-install").classList.add("hidden");
+});
+if("serviceWorker" in navigator && location.protocol === "https:"){
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}

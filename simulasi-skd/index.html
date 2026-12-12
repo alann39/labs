@@ -4,6 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfbfc" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Simulasi SKD" />
 <link rel="icon" href="data:," />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -335,6 +343,7 @@
   .mode-row{position:relative}
   .mode-row + .mode-row{border-top:1px solid var(--border-subtle)}
   #btn-start{margin-top:24px}
+  #btn-install{margin-top:12px;font-size:15px;color:var(--text-secondary)}
   .iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:44px;
     background:transparent;border:1px solid transparent;border-radius:50%;color:var(--text-muted);padding:0;
     transition:background .15s ease,color .15s ease}
@@ -465,6 +474,7 @@
     </div>
 
     <button class="btn" id="btn-start"></button>
+    <button class="btn ghost hidden" id="btn-install"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Install aplikasi</button>
   </section>
 
   <!-- ======= QUIZ ======= -->
