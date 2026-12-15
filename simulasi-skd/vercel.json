@@ -1,5 +1,5 @@
 {
-  "buildCommand": "node -e \"const fs=require('fs');for(const n of ['icon-192','icon-512','icon-maskable-512']){fs.writeFileSync('icons/'+n+'.png',Buffer.from(fs.readFileSync('icons/'+n+'.png.b64','utf8'),'base64'));fs.unlinkSync('icons/'+n+'.png.b64')}\"",
+  "buildCommand": "node -e \"const fs=require('fs');for(const d of ['icons','img']){for(const f of fs.readdirSync(d)){if(f.endsWith('.png.b64')){fs.writeFileSync(d+'/'+f.slice(0,-4),Buffer.from(fs.readFileSync(d+'/'+f,'utf8'),'base64'));fs.unlinkSync(d+'/'+f)}}}\"",
   "outputDirectory": ".",
   "headers": [
     {

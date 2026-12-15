@@ -6,6 +6,7 @@ var SECTIONS = {
   TKP:{label:"TKP", full:"Tes Karakteristik Pribadi", count:45, minutes:30, pg:166, max:225, weighted:true}
 };
 var SECTION_ORDER = ["TWK","TIU","TKP"];
+var TRYOUT_TIU_VOL2 = window.__TRYOUT_TIU_VOL2 || [];
 var LETTERS = ["A","B","C","D","E"];
 
 function $(id){return document.getElementById(id);}
@@ -168,11 +169,11 @@ function sampleTopic(sec, topic){
   recordSeen(sec, ordered);
   return ordered;
 }
-function prepare(q, sec){
-  var order = shuffle([0,1,2,3,4]);
+function prepare(q, sec, keepOrder){
+  var order = keepOrder ? [0,1,2,3,4] : shuffle([0,1,2,3,4]);
   var item = {
     id:q.id, section:sec, topik:q.topik, soal:q.soal, pembahasan:q.pembahasan,
-    pilihan:order.map(function(i){return q.pilihan[i];}),
+    pilihan:order.map(function(i){return q.pilihan[i];}), gambar:q.gambar||null,
     answer:null, flagged:false, locked:false
   };
   if(SECTIONS[sec].weighted){
@@ -205,7 +206,7 @@ function topicsOf(sec){
 
 /* ---------- start screen ---------- */
 function renderPickers(){
-  $("section-picker").classList.toggle("hidden", selMode==="full");
+  $("section-picker").classList.toggle("hidden", selMode==="full" || selMode==="tryout");
   $("topic-picker").classList.toggle("hidden", selMode!=="topic");
   /* bagian: segmented control */
   var seg = $("section-seg"); seg.innerHTML="";
@@ -244,6 +245,7 @@ function renderPickers(){
   }
   var label = selMode==="full" ? "Mulai simulasi SKD penuh"
     : selMode==="section" ? "Mulai simulasi "+selSection+" ("+SECTIONS[selSection].count+" soal · "+SECTIONS[selSection].minutes+" menit)"
+    : selMode==="tryout" ? "Mulai Try Out TIU Vol. 2 (35 soal · 32 menit)"
     : "Mulai latihan "+selTopic;
   $("btn-start").innerHTML = icon("play",17)+esc(label);
 }
@@ -324,11 +326,11 @@ $("section-seg").addEventListener("keydown", function(e){
   var btns = $("section-seg").querySelectorAll(".seg");
   if(btns[i]) btns[i].focus();
 });
-["full","section","topic"].forEach(function(m){
+["full","section","topic","tryout"].forEach(function(m){
   $("mode-"+m).onclick=function(){
     selMode=m;
     closeTopicSelect(false);
-    ["full","section","topic"].forEach(function(x){ $("mode-"+x).setAttribute("aria-checked", x===m?"true":"false"); });
+    ["full","section","topic","tryout"].forEach(function(x){ $("mode-"+x).setAttribute("aria-checked", x===m?"true":"false"); });
     renderPickers();
   };
 });
@@ -342,6 +344,10 @@ function startSession(mode, section, topic){
       sampleSection(sec, SECTIONS[sec].count).forEach(function(q){ items.push(prepare(q,sec)); });
     });
     limitSec = 100*60;
+  } else if(mode==="tryout"){
+    section = "TIU";
+    TRYOUT_TIU_VOL2.forEach(function(q){ items.push(prepare(q,"TIU",true)); });
+    limitSec = 32*60;
   } else if(mode==="section"){
     sampleSection(section, SECTIONS[section].count).forEach(function(q){ items.push(prepare(q,section)); });
     limitSec = SECTIONS[section].minutes*60;
@@ -453,6 +459,9 @@ function renderQuestion(){
   }
   $("q-topic").innerHTML = icon(SECTION_ICONS[it.section],14)+esc(it.section+" · "+it.topik);
   $("q-text").textContent = it.soal;
+  $("q-image").innerHTML = it.gambar
+    ? '<img class="q-img" src="'+esc(it.gambar)+'" alt="Gambar soal '+(session.idx+1)+': rangkaian gambar dan pilihan A sampai E">'
+    : "";
   var box=$("q-options"); box.innerHTML="";
   it.pilihan.forEach(function(text,i){
     var b=document.createElement("button");
@@ -619,6 +628,7 @@ function finish(auto){
 
   var modeLabel = session.mode==="full" ? "Simulasi SKD penuh · 110 soal · 100 menit"
     : session.mode==="section" ? "Simulasi "+session.section+" · "+SECTIONS[session.section].count+" soal · "+SECTIONS[session.section].minutes+" menit"
+    : session.mode==="tryout" ? "Try Out TIU Vol. 2 · 35 soal · 32 menit"
     : "Latihan topik · "+session.section+" · "+session.topic+" · "+session.items.length+" soal";
   $("result-mode").textContent = modeLabel + (auto ? " · waktu habis, jawaban dikumpulkan otomatis" : "");
   $("r-score").textContent = total;
@@ -743,6 +753,7 @@ function renderReview(filter){
       : '<span class="badge '+(max?"ok":"no")+'">'+icon(max?"check":"x",13)+(max?"Benar":"Salah")+'</span>';
     var html='<div class="head"><span class="no">Soal '+(i+1)+' · '+it.section+' · '+esc(it.topik)+'</span>'+badge+'</div>';
     html+='<p class="q">'+esc(it.soal)+'</p>';
+    if(it.gambar) html+='<img class="q-img" src="'+esc(it.gambar)+'" alt="Gambar soal '+(i+1)+'">';
     if(it.answer!==null && it.answer!==bestIdx){
       html+='<div class="ans wrong"><span class="tag">'+icon("x",13)+'Jawaban kamu'+(weighted?" · skor "+earned(it):"")+'</span>'+
         LETTERS[it.answer]+'. '+esc(it.pilihan[it.answer])+'</div>';
@@ -780,6 +791,7 @@ var POPOVERS = {
   "mode-full":{title:"Simulasi SKD penuh", html:"<p>110 soal seperti ujian asli: TWK 30, TIU 35, TKP 45, dengan timer 100 menit.</p><p>Lulus hanya jika ketiga bagian melewati passing grade (TWK 65, TIU 80, TKP 166).</p>"},
   "mode-section":{title:"Simulasi per bagian", html:"<p>Satu bagian saja dengan timer dan passing grade-nya: TWK 30 soal/30 menit, TIU 35 soal/35 menit, atau TKP 45 soal/30 menit.</p><p>TKP dinilai berbobot 1 sampai 5, bukan benar atau salah.</p>"},
   "mode-topic":{title:"Latihan per topik", html:"<p>Fokus satu topik, tanpa hitung mundur.</p><p>Setiap jawaban langsung dikoreksi beserta pembahasannya, dan jawaban terkunci setelah dipilih.</p>"},
+  "mode-tryout":{title:"Try Out TIU Vol. 2", html:"<p>Paket try out TIU utuh: 35 soal berurutan seperti paket aslinya, timer 32 menit, skor maksimal 175, passing grade 80.</p><p>Isinya verbal, numerik, dan figural (serial, analogi, penalaran matriks) bergambar. Urutan soal dan pilihan tidak diacak.</p>"},
   "legend":{title:"Status soal", html:'<div class="pop-legend"><span><i style="background:var(--accent-subtle);border:1px solid var(--accent)"></i>Terjawab</span><span><i style="background:var(--surface);border:1px solid var(--border-strong)"></i>Belum dijawab</span><span><i style="background:var(--warning);border-radius:50%;width:10px;height:10px;margin:0 2px"></i>Ditandai ragu-ragu</span><span><i style="background:var(--surface);border:2px solid var(--foreground)"></i>Soal yang sedang dibuka</span></div>'},
   "help":{title:"Bantuan", html:"<p>Timer menunjukkan sisa waktu. Di mode per topik, timer menghitung waktu berjalan.</p><p>Tombol <b>Ragu</b> menandai soal untuk ditinjau lagi lewat daftar soal.</p><p>Keyboard: <kbd>A</kbd> sampai <kbd>E</kbd> memilih jawaban, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> pindah soal, <kbd>F</kbd> menandai ragu-ragu.</p>"},
   "pg":{title:"Passing grade", html:"<p>TWK 65 dari 150, TIU 80 dari 175, TKP 166 dari 225.</p><p>Di SKD asli, satu bagian di bawah passing grade berarti gugur meski total skor tinggi.</p>"},

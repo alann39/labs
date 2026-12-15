@@ -2,7 +2,7 @@
 // Strategy: network-first for documents/scripts/manifest (so weekly bank
 // updates land immediately when online, cache fallback when offline),
 // cache-first for icons. Bump CACHE_VERSION to force a clean cache.
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const CACHE = "simulasi-skd-" + CACHE_VERSION;
 const PRECACHE = [
   "./",
@@ -12,6 +12,17 @@ const PRECACHE = [
   "bank-twk-2.js",
   "bank-tiu.js",
   "bank-tkp.js",
+  "bank-tryout.js",
+  "img/tiu-to-26.png",
+  "img/tiu-to-27.png",
+  "img/tiu-to-28.png",
+  "img/tiu-to-29.png",
+  "img/tiu-to-30.png",
+  "img/tiu-to-31.png",
+  "img/tiu-to-32.png",
+  "img/tiu-to-33.png",
+  "img/tiu-to-34.png",
+  "img/tiu-to-35.png",
   "manifest.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",
@@ -43,7 +54,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isIcon = url.pathname.includes("/icons/");
+  const isIcon = url.pathname.includes("/icons/") || url.pathname.includes("/img/");
   if (isIcon) {
     // Cache-first for icons (they change rarely).
     event.respondWith(

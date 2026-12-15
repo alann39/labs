@@ -229,6 +229,8 @@
   .topic-tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--accent-strong);
     background:var(--accent-subtle);border-radius:var(--radius-pill);padding:4px 12px;margin:16px 0 12px}
   .question{font-size:18px;line-height:1.55;margin:0 0 20px;white-space:pre-line}
+  .q-img{display:block;max-width:100%;height:auto;background:#fff;border:1px solid var(--border);border-radius:var(--radius-control);padding:8px;margin:0 0 16px}
+  .rev .q-img{margin-bottom:16px}
   .opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;
     background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-control);
     padding:16px;margin:0 0 8px;font-size:16px;line-height:1.5;
@@ -419,7 +421,7 @@
       <h1>Simulasi SKD CPNS</h1>
       <button class="iconbtn bordered" data-dialog="cara" aria-haspopup="dialog" aria-label="Cara kerja simulasi" data-tip="Cara kerja simulasi"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
     </div>
-    <p class="meta-line">TWK &middot; TIU &middot; TKP &mdash; Kurikulum SKD 2026 &middot; Bank 405 soal</p>
+    <p class="meta-line">TWK &middot; TIU &middot; TKP &mdash; Kurikulum SKD 2026 &middot; Bank 405 soal &middot; Try Out TIU Vol. 2 (35 soal)</p>
 
     <h2>Pilih mode latihan</h2>
     <div class="mode-list" role="radiogroup" aria-label="Pilih mode latihan">
@@ -446,6 +448,14 @@
         <span class="mode-meta">Tanpa timer &middot; koreksi langsung</span></span>
       </button>
       <button class="iconbtn mode-info" data-pop="mode-topic" aria-haspopup="dialog" aria-expanded="false" aria-label="Tentang latihan per topik" data-tip="Tentang mode ini"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
+    </div>
+    <div class="mode-row">
+      <button class="mode" id="mode-tryout" role="radio" aria-checked="false">
+        <span class="mode-ic"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+        <span><b>Try Out TIU Vol. 2</b>
+        <span class="mode-meta">35 soal urut &middot; 32 mnt &middot; PG 80 &middot; ada figural</span></span>
+      </button>
+      <button class="iconbtn mode-info" data-pop="mode-tryout" aria-haspopup="dialog" aria-expanded="false" aria-label="Tentang Try Out TIU Vol. 2" data-tip="Tentang mode ini"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
     </div>
     </div>
 
@@ -513,6 +523,7 @@
         <div class="q-body" id="q-body">
           <span class="topic-tag" id="q-topic"></span>
           <p class="question" id="q-text" tabindex="-1"></p>
+          <div id="q-image"></div>
           <div id="q-options" role="radiogroup" aria-label="Pilihan jawaban"></div>
           <div id="q-feedback"></div>
         </div>
@@ -600,7 +611,7 @@
     </section>
     <section>
       <h3><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>Bank soal</h3>
-      <p>405 soal: TWK 210, TIU 105, TKP 90. Soal dan urutan pilihan diacak setiap sesi, komposisi topik dijaga seimbang, dan soal yang baru saja muncul dihindari sampai bank soal bagian itu habis terpakai, jadi sesi berikutnya tidak mengulang soal yang sama. Soal TKP dinilai berbobot 1 sampai 5 seperti aslinya.</p>
+      <p>Bank acak 405 soal: TWK 210, TIU 105, TKP 90. Terpisah dari bank acak, ada paket Try Out TIU Vol. 2 berisi 35 soal urut sesuai paket aslinya (timer 32 menit, PG 80), termasuk soal figural bergambar. Soal dan urutan pilihan diacak setiap sesi, komposisi topik dijaga seimbang, dan soal yang baru saja muncul dihindari sampai bank soal bagian itu habis terpakai, jadi sesi berikutnya tidak mengulang soal yang sama. Soal TKP dinilai berbobot 1 sampai 5 seperti aslinya.</p>
     </section>
     <section>
       <h3><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>Selama mengerjakan</h3>
@@ -612,7 +623,7 @@
     </section>
     <section>
       <h3><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>Catatan TIU figural</h3>
-      <p>TIU figural dan matriks tidak termasuk di sini karena butuh gambar. Materi itu dilatih lewat set harian bergambar.</p>
+      <p>Bank acak TIU tidak memuat soal figural. Soal figural serial, analogi, dan penalaran matriks ada di paket Try Out TIU Vol. 2, lengkap dengan gambarnya, dan juga dilatih lewat set harian bergambar.</p>
     </section>
     <div class="actions" style="margin-top:20px">
       <button class="btn" id="info-ok"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mengerti</button>
@@ -624,6 +635,7 @@
 <script src="bank-twk-2.js"></script>
 <script src="bank-tiu.js"></script>
 <script src="bank-tkp.js"></script>
+<script src="bank-tryout.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
