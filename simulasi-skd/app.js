@@ -1,5 +1,5 @@
 "use strict";
-var BANKS = {TWK:[...window.__BANK_TWK_1,...window.__BANK_TWK_2],TIU:[...window.__BANK_TIU_1],TKP:[...window.__BANK_TKP_1,...window.__BANK_TKP_2]};
+var BANKS = {TWK:[...window.__BANK_TWK_1,...window.__BANK_TWK_2,...window.__BANK_TWK_3],TIU:[...window.__BANK_TIU_1],TKP:[...window.__BANK_TKP_1,...window.__BANK_TKP_2]};
 var SECTIONS = {
   TWK:{label:"TWK", full:"Tes Wawasan Kebangsaan", count:30, minutes:30, pg:65,  max:150, weighted:false},
   TIU:{label:"TIU", full:"Tes Intelegensia Umum",  count:35, minutes:35, pg:80,  max:175, weighted:false},
