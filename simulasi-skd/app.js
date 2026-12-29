@@ -175,7 +175,7 @@ function prepare(q, sec, keepOrder){
   var order = keepOrder ? [0,1,2,3,4] : shuffle([0,1,2,3,4]);
   var item = {
     id:q.id, section:sec, topik:q.topik, soal:q.soal, pembahasan:q.pembahasan,
-    pilihan:order.map(function(i){return q.pilihan[i];}), gambar:q.gambar||null,
+    pilihan:order.map(function(i){return q.pilihan[i];}), gambar:q.gambar||null, order:order,
     answer:null, flagged:false, locked:false
   };
   if(SECTIONS[sec].weighted){
@@ -209,12 +209,30 @@ function loadHistory(){
     return Array.isArray(parsed) ? parsed : [];
   }catch(e){ return []; }
 }
+function saveHistory(list){
+  /* Quota-safe: kalau localStorage penuh, buang detail entri tertua dulu,
+     lalu entri tertua; penyimpanan sesi baru tidak boleh gagal/crash. */
+  list = list.slice(0, HISTORY_MAX);
+  for(var attempt=0; attempt<200; attempt++){
+    try{
+      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+      return true;
+    }catch(e){
+      var stripped=false;
+      for(var i=list.length-1;i>=0;i--){
+        if(list[i] && list[i].detail){ delete list[i].detail; stripped=true; break; }
+      }
+      if(stripped) continue;
+      if(list.length>1){ list.pop(); continue; }
+      return false;
+    }
+  }
+  return false;
+}
 function recordHistory(entry){
-  try{
-    var list = loadHistory();
-    list.unshift(entry);
-    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
-  }catch(e){}
+  var list = loadHistory();
+  list.unshift(entry);
+  saveHistory(list);
 }
 function fmtHistDate(ts){
   var d = new Date(ts);
@@ -223,31 +241,109 @@ function fmtHistDate(ts){
   var hh = ("0"+d.getHours()).slice(-2), mm = ("0"+d.getMinutes()).slice(-2);
   return date+" · "+hh+"."+mm;
 }
+function histMeta(e){
+  var meta = [];
+  if(e.sections && e.sections.length>1){
+    meta.push(e.sections.map(function(st){ return st.sec+" "+st.score; }).join(" · "));
+  } else if(e.mode==="topic"){
+    meta.push(e.correct+"/"+e.totalItems+" maksimal");
+  } else if(e.sections && e.sections.length===1 && SECTIONS[e.sections[0].sec] && SECTIONS[e.sections[0].sec].weighted){
+    meta.push(e.correct+" skor 5 dari "+e.totalItems+" soal");
+  } else {
+    meta.push(e.correct+" benar dari "+e.totalItems+" soal");
+  }
+  if(e.durationSec) meta.push(fmtTime(e.durationSec));
+  return meta.join(" · ");
+}
 function renderHistory(){
   var list = loadHistory();
   var section = $("history-section");
   section.classList.toggle("hidden", list.length===0);
   if(list.length===0){ $("history-list").innerHTML=""; return; }
   $("history-count").textContent = list.length+" sesi";
-  $("history-list").innerHTML = list.map(function(e){
-    var meta = [fmtHistDate(e.ts)];
-    if(e.sections && e.sections.length>1){
-      meta.push(e.sections.map(function(st){ return st.sec+" "+st.score; }).join(" · "));
-    } else if(e.mode==="topic"){
-      meta.push(e.correct+"/"+e.totalItems+" maksimal");
-    } else if(e.sections && e.sections.length===1 && SECTIONS[e.sections[0].sec].weighted){
-      meta.push(e.correct+" skor 5 dari "+e.totalItems+" soal");
-    } else {
-      meta.push(e.correct+" benar dari "+e.totalItems+" soal");
-    }
-    if(e.durationSec) meta.push(fmtTime(e.durationSec));
-    var badge = e.pass===null || e.pass===undefined ? ""
+  var rows = list.map(function(e, idx){
+    var d = new Date(e.ts);
+    var date = isNaN(d.getTime()) ? "" : d.toLocaleDateString("id-ID", {day:"numeric", month:"short"});
+    var time = isNaN(d.getTime()) ? "" : d.getFullYear()+" · "+("0"+d.getHours()).slice(-2)+"."+("0"+d.getMinutes()).slice(-2);
+    var badge = e.pass===null || e.pass===undefined ? '<span class="hist-nostatus">—</span>'
       : '<span class="badge '+(e.pass?"ok":"no")+'">'+icon(e.pass?"check":"x",13)+(e.pass?"Lulus":"Belum lulus")+'</span>';
-    return '<div class="hist-row"><div class="hist-main">'+
-      '<div class="hist-mode">'+esc(e.label)+'</div>'+
-      '<div class="hist-meta">'+esc(meta.join(" · "))+'</div></div>'+
-      '<span class="hist-right"><span class="hist-score">'+e.score+'<small> / '+e.max+'</small></span>'+badge+'</span></div>';
+    return '<tr class="hist-row" tabindex="0" role="button" data-hist-idx="'+idx+'" '+
+      'aria-label="Buka detail '+esc(e.label)+', skor '+e.score+' dari '+e.max+'">'+
+      '<td class="hist-date">'+esc(date)+'<small>'+esc(time)+'</small></td>'+
+      '<td class="hist-modecell"><span class="hist-mode">'+esc(e.label)+'</span>'+
+      '<span class="hist-meta">'+esc(histMeta(e))+'</span></td>'+
+      '<td class="hist-scorecell"><span class="hist-score">'+e.score+'<small> / '+e.max+'</small></span></td>'+
+      '<td class="hist-statuscell">'+badge+'</td></tr>';
   }).join("");
+  $("history-list").innerHTML =
+    '<table class="hist-table"><thead><tr>'+
+    '<th scope="col">Tanggal</th><th scope="col">Mode</th>'+
+    '<th scope="col" class="hist-num">Skor</th><th scope="col">Status</th>'+
+    '</tr></thead><tbody>'+rows+'</tbody></table>';
+  $("history-list").querySelectorAll(".hist-row").forEach(function(row){
+    var open = function(){ openHistoryDetail(Number(row.getAttribute("data-hist-idx"))); };
+    row.addEventListener("click", open);
+    row.addEventListener("keydown", function(ev){
+      if(ev.key==="Enter" || ev.key===" "){ ev.preventDefault(); open(); }
+    });
+  });
+}
+/* Rekonstruksi item review dari detail tersimpan ([bagian, id, jawabanAsli]).
+   Teks soal/opsi/kunci/pembahasan diambil dari bank saat dibuka; id yang
+   sudah tidak ada di bank tampil sebagai soal tidak tersedia, tidak crash. */
+function historyItems(entry){
+  if(!entry.detail || !Array.isArray(entry.detail.items)) return null;
+  var source = entry.mode==="tryout" ? {TIU:TRYOUT_TIU_VOL2} : BANKS;
+  var byId = {};
+  Object.keys(source).forEach(function(sec){
+    byId[sec] = {};
+    source[sec].forEach(function(q){ byId[sec][q.id] = q; });
+  });
+  return entry.detail.items.map(function(d){
+    var sec=d[0], id=d[1], ans=d[2];
+    var q = byId[sec] && byId[sec][id];
+    if(!q || !SECTIONS[sec]){
+      return {id:id, section:SECTIONS[sec]?sec:"TIU", topik:"", soal:"", pembahasan:"",
+              pilihan:[], gambar:null, order:[0,1,2,3,4], answer:null, flagged:false,
+              locked:true, missing:true, wasAnswered:ans!==null && ans!==undefined && ans>=0};
+    }
+    var item = prepare(q, sec, true);
+    item.answer = (ans===null || ans===undefined || ans<0) ? null : ans;
+    item.locked = true;
+    return item;
+  });
+}
+function entrySection(entry){
+  if(entry.section && SECTIONS[entry.section]) return entry.section;
+  if(entry.mode==="tryout") return "TIU";
+  if(entry.sections && entry.sections.length===1) return entry.sections[0].sec;
+  var m = /^(?:Simulasi|Latihan) (TWK|TIU|TKP)/.exec(entry.label||"");
+  return m ? m[1] : "TIU";
+}
+function openHistoryDetail(idx){
+  var entry = loadHistory()[idx];
+  if(!entry) return;
+  var items = historyItems(entry);
+  var hasDetail = items !== null;
+  if(!hasDetail) items = [];
+  var topic = entry.topic || null;
+  if(!topic && entry.mode==="topic"){
+    var tm = /^Latihan (?:TWK|TIU|TKP) · (.+)$/.exec(entry.label||"");
+    topic = tm ? tm[1] : null;
+  }
+  session = {mode:entry.mode, section:entrySection(entry), topic:topic, items:items,
+             idx:0, limitSec:null, startedAt:entry.ts, timerId:null, finished:true};
+  var stats = (entry.sections||[]).map(function(st){
+    return {sec:st.sec, score:st.score, max:st.max, pg:st.pg, pass:st.pass,
+            correct:st.correct||0, wrong:st.wrong||0, empty:st.empty||0};
+  });
+  renderResultScreen({
+    fromHistory:true, hasDetail:hasDetail,
+    modeLabel:(entry.label||"Sesi")+" · "+fmtHistDate(entry.ts),
+    total:entry.score, totalMax:entry.max, stats:stats,
+    correct:entry.correct||0, wrong:entry.wrong||0, empty:entry.empty||0,
+    usedSec:entry.durationSec||0
+  });
 }
 
 /* ---------- state ---------- */
@@ -688,6 +784,11 @@ function finish(auto){
   recordHistory({
     ts: Date.now(),
     mode: session.mode,
+    section: session.section,
+    topic: session.topic,
+    detail: {v:2, items: session.items.map(function(it){
+      return [it.section, it.id, it.answer===null ? -1 : it.order[it.answer]];
+    })},
     label: session.mode==="full" ? "Simulasi SKD Penuh"
       : session.mode==="section" ? "Simulasi "+session.section
       : session.mode==="tryout" ? "Try Out TIU Vol. 2"
@@ -705,51 +806,64 @@ function finish(auto){
     })
   });
 
-  var modeLabel = session.mode==="full" ? "Simulasi SKD penuh · 110 soal · 100 menit"
+  renderResultScreen({
+    fromHistory:false, hasDetail:true, auto:auto,
+    total:total, totalMax:totalMax, stats:stats,
+    correct:stats.reduce(function(s,st){return s+st.correct;},0),
+    wrong:stats.reduce(function(s,st){return s+st.wrong;},0),
+    empty:stats.reduce(function(s,st){return s+st.empty;},0),
+    usedSec:usedSec
+  });
+}
+
+var defaultMenuHTML = null;
+function renderResultScreen(view){
+  if(defaultMenuHTML===null) defaultMenuHTML = $("btn-menu").innerHTML;
+  var modeLabel = view.modeLabel || (session.mode==="full" ? "Simulasi SKD penuh · 110 soal · 100 menit"
     : session.mode==="section" ? "Simulasi "+session.section+" · "+SECTIONS[session.section].count+" soal · "+SECTIONS[session.section].minutes+" menit"
     : session.mode==="tryout" ? "Try Out TIU Vol. 2 · 35 soal · 32 menit"
-    : "Latihan topik · "+session.section+" · "+session.topic+" · "+session.items.length+" soal";
-  $("result-mode").textContent = modeLabel + (auto ? " · waktu habis, jawaban dikumpulkan otomatis" : "");
-  $("r-score").textContent = total;
-  $("r-of").textContent = "dari skor maksimal "+totalMax;
+    : "Latihan topik · "+session.section+" · "+session.topic+" · "+session.items.length+" soal");
+  $("result-mode").textContent = modeLabel + (view.auto ? " · waktu habis, jawaban dikumpulkan otomatis" : "");
+  $("r-score").textContent = view.total;
+  $("r-of").textContent = "dari skor maksimal "+view.totalMax;
 
   var verdict=$("r-verdict"), note=$("r-verdict-note");
   if(session.mode==="topic"){
     $("r-verdict-wrap").classList.add("hidden");
-    var pct = totalMax ? Math.round(total/totalMax*100) : 0;
+    var pct = view.totalMax ? Math.round(view.total/view.totalMax*100) : 0;
     note.textContent = pct+"% dari skor maksimal topik ini.";
   } else {
     $("r-verdict-wrap").classList.remove("hidden");
-    var allPass = stats.every(function(st){return st.pass;});
+    var allPass = view.stats.every(function(st){return st.pass;});
     verdict.innerHTML = icon(allPass?"check-circle":"x-circle",18)+(allPass ? "Lulus" : "Belum lulus");
     verdict.className = "verdict "+(allPass?"pass":"fail");
     if(session.mode==="full"){
       note.textContent = allPass
         ? "Ketiga bagian melewati passing grade."
-        : stats.filter(function(st){return !st.pass;}).map(function(st){
+        : view.stats.filter(function(st){return !st.pass;}).map(function(st){
             return st.sec+" kurang "+(st.pg-st.score)+" poin dari PG "+st.pg;
           }).join(" · ");
     } else {
-      var st=stats[0];
+      var st=view.stats[0];
       note.textContent = st.pass
         ? "Melewati PG "+st.sec+" ("+st.pg+") dengan selisih "+(st.score-st.pg)+" poin."
         : "Kurang "+(st.pg-st.score)+" poin dari PG "+st.sec+" ("+st.pg+").";
     }
   }
 
-  var weightedOnly = stats.length===1 && SECTIONS[stats[0].sec].weighted;
-  var plainOnly = stats.length===1 && !SECTIONS[stats[0].sec].weighted;
+  var weightedOnly = view.stats.length===1 && SECTIONS[view.stats[0].sec].weighted;
+  var plainOnly = view.stats.length===1 && !SECTIONS[view.stats[0].sec].weighted;
   $("r-correct-label").textContent = weightedOnly ? "skor 5" : plainOnly ? "benar" : "benar / skor 5";
   $("r-wrong-label").textContent = weightedOnly ? "skor < 5" : plainOnly ? "salah" : "salah / skor < 5";
-  $("r-correct").textContent = stats.reduce(function(s,st){return s+st.correct;},0);
-  $("r-wrong").textContent = stats.reduce(function(s,st){return s+st.wrong;},0);
-  $("r-empty").textContent = stats.reduce(function(s,st){return s+st.empty;},0);
-  $("r-time").textContent = fmtTime(usedSec);
+  $("r-correct").textContent = view.correct;
+  $("r-wrong").textContent = view.wrong;
+  $("r-empty").textContent = view.empty;
+  $("r-time").textContent = fmtTime(view.usedSec);
 
   var secCard=$("r-sections-card");
   secCard.classList.toggle("hidden", session.mode==="topic");
   if(session.mode!=="topic"){
-    $("r-sections").innerHTML = stats.map(function(st){
+    $("r-sections").innerHTML = view.stats.map(function(st){
       var meta = "PG "+st.pg+" · "+
         (SECTIONS[st.sec].weighted
           ? st.correct+" skor 5 · "+st.wrong+" skor < 5 · "+st.empty+" kosong"
@@ -762,7 +876,7 @@ function finish(auto){
   }
 
   var topicRows=[];
-  ranges.forEach(function(r){
+  sectionRanges().forEach(function(r){
     var byTopic={};
     session.items.filter(function(it){return it.section===r.sec;}).forEach(function(it){
       if(!byTopic[it.topik]) byTopic[it.topik]={got:0,max:0,correct:0,n:0};
@@ -772,7 +886,7 @@ function finish(auto){
     Object.keys(byTopic).forEach(function(name){
       var t=byTopic[name];
       var val = SECTIONS[r.sec].weighted ? t.got+" / "+t.max+" poin" : t.correct+" / "+t.n+" benar";
-      topicRows.push({label:(ranges.length>1?r.sec+" · ":"")+name, val:val, pct:t.max?Math.round(t.got/t.max*100):0});
+      topicRows.push({label:(view.stats.length>1?r.sec+" · ":"")+name, val:val, pct:t.max?Math.round(t.got/t.max*100):0});
     });
   });
   topicRows.sort(function(a,b){return a.pct-b.pct;});
@@ -783,9 +897,23 @@ function finish(auto){
       '<span class="tval">'+esc(t.val)+'</span></div>';
   }).join("");
 
-  buildReviewFilters();
-  renderReview("all");
+  $("result-title").textContent = view.fromHistory ? "Detail riwayat" : "Hasil latihan";
+  $("r-topics-card").classList.toggle("hidden", view.fromHistory && !view.hasDetail);
+  $("btn-again").classList.toggle("hidden", !!view.fromHistory);
+  $("btn-again2").classList.toggle("hidden", !!view.fromHistory);
+  var menuLabel = view.fromHistory ? icon("chevron-left",17)+"Kembali ke riwayat" : null;
+  if(menuLabel){ $("btn-menu").innerHTML = menuLabel; $("btn-menu2").innerHTML = menuLabel; }
+  else if(defaultMenuHTML){ $("btn-menu").innerHTML = defaultMenuHTML; $("btn-menu2").innerHTML = defaultMenuHTML; }
+  if(view.fromHistory && !view.hasDetail){
+    $("review-filters").innerHTML = "";
+    $("review-list").innerHTML = '<p class="empty-msg">'+icon("info",22)+
+      'Detail soal sesi ini tidak tersimpan, karena sesi ini dikerjakan sebelum fitur buka riwayat ada. Ringkasan skornya tetap tercatat di atas.</p>';
+  } else {
+    buildReviewFilters();
+    renderReview("all");
+  }
   $("screen-quiz").classList.add("hidden");
+  $("screen-start").classList.add("hidden");
   $("screen-result").classList.remove("hidden");
   window.scrollTo(0,0);
   $("result-title").focus({preventScroll:true});
@@ -825,6 +953,15 @@ function renderReview(filter){
     if(filter==="good" && !max) return;
     if(filter==="bad" && max) return;
     shown++;
+    if(it.missing){
+      var md=document.createElement("div"); md.className="rev";
+      md.innerHTML='<div class="head"><span class="no">Soal '+(i+1)+' · '+it.section+'</span>'+
+        '<span class="badge empty">'+icon("dashed",13)+'Soal tidak tersedia</span></div>'+
+        '<p class="q">Soal ini sudah tidak ada di bank soal saat ini, jadi teks dan pembahasannya tidak bisa ditampilkan. '+
+        (it.wasAnswered ? 'Jawabanmu waktu itu tetap tercatat di skor sesi ini.' : 'Soal ini waktu itu tidak dijawab.')+'</p>';
+      list.appendChild(md);
+      return;
+    }
     var weighted=SECTIONS[it.section].weighted;
     var bestIdx=weighted?it.best:it.kunci;
     var badge = it.answer===null ? '<span class="badge empty">'+icon("dashed",13)+'Tidak dijawab</span>'
