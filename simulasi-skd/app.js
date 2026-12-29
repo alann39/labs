@@ -40,7 +40,9 @@ var ICON_PATHS = {
   bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
   filter:'<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>',
   logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
-  send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>'
+  send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  "chevron-left":'<path d="m15 18-6-6 6-6"/>',
+  trash:'<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
 };
 var SECTION_ICONS = {TWK:"landmark", TIU:"calc", TKP:"users"};
 function icon(name, size){
@@ -191,6 +193,61 @@ function earned(item){
 function isMax(item){
   if(item.answer===null) return false;
   return SECTIONS[item.section].weighted ? item.skor[item.answer]===5 : item.answer===item.kunci;
+}
+
+
+/* ---------- riwayat pengerjaan (localStorage, terpisah dari seen-history) ----------
+   Setiap sesi yang dikumpulkan (penuh, per bagian, try out, latihan topik)
+   dicatat dari angka yang sama persis dengan layar hasil. Maksimal 50 entri,
+   terbaru di atas; menghapus riwayat tidak menyentuh SEEN_KEY anti-repeat. */
+var HISTORY_KEY = "simulasi-skd-history-v1";
+var HISTORY_MAX = 50;
+function loadHistory(){
+  try{
+    var raw = window.localStorage.getItem(HISTORY_KEY);
+    var parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  }catch(e){ return []; }
+}
+function recordHistory(entry){
+  try{
+    var list = loadHistory();
+    list.unshift(entry);
+    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
+  }catch(e){}
+}
+function fmtHistDate(ts){
+  var d = new Date(ts);
+  if(isNaN(d.getTime())) return "";
+  var date = d.toLocaleDateString("id-ID", {day:"numeric", month:"short", year:"numeric"});
+  var hh = ("0"+d.getHours()).slice(-2), mm = ("0"+d.getMinutes()).slice(-2);
+  return date+" · "+hh+"."+mm;
+}
+function renderHistory(){
+  var list = loadHistory();
+  var section = $("history-section");
+  section.classList.toggle("hidden", list.length===0);
+  if(list.length===0){ $("history-list").innerHTML=""; return; }
+  $("history-count").textContent = list.length+" sesi";
+  $("history-list").innerHTML = list.map(function(e){
+    var meta = [fmtHistDate(e.ts)];
+    if(e.sections && e.sections.length>1){
+      meta.push(e.sections.map(function(st){ return st.sec+" "+st.score; }).join(" · "));
+    } else if(e.mode==="topic"){
+      meta.push(e.correct+"/"+e.totalItems+" maksimal");
+    } else if(e.sections && e.sections.length===1 && SECTIONS[e.sections[0].sec].weighted){
+      meta.push(e.correct+" skor 5 dari "+e.totalItems+" soal");
+    } else {
+      meta.push(e.correct+" benar dari "+e.totalItems+" soal");
+    }
+    if(e.durationSec) meta.push(fmtTime(e.durationSec));
+    var badge = e.pass===null || e.pass===undefined ? ""
+      : '<span class="badge '+(e.pass?"ok":"no")+'">'+icon(e.pass?"check":"x",13)+(e.pass?"Lulus":"Belum lulus")+'</span>';
+    return '<div class="hist-row"><div class="hist-main">'+
+      '<div class="hist-mode">'+esc(e.label)+'</div>'+
+      '<div class="hist-meta">'+esc(meta.join(" · "))+'</div></div>'+
+      '<span class="hist-right"><span class="hist-score">'+e.score+'<small> / '+e.max+'</small></span>'+badge+'</span></div>';
+  }).join("");
 }
 
 /* ---------- state ---------- */
@@ -510,10 +567,11 @@ $("btn-flag").onclick=function(){
 
 /* ---------- dialog / submit / quit ---------- */
 var dlgOnOk = null;
-function showDialog(title, text, okLabel, onOk){
+function showDialog(title, text, okLabel, onOk, cancelLabel){
   $("dlg-title").textContent = title;
   $("dlg-text").textContent = text;
-  $("dlg-ok").innerHTML = icon(okLabel.indexOf("Keluar")>=0?"logout":"send",16)+esc(okLabel);
+  $("dlg-cancel").innerHTML = icon(cancelLabel?"x":"chevron-left",16)+esc(cancelLabel || "Kembali mengerjakan");
+  $("dlg-ok").innerHTML = icon(okLabel.indexOf("Keluar")>=0?"logout":okLabel.indexOf("hapus")>=0?"trash":"send",16)+esc(okLabel);
   dlgOnOk = onOk;
   $("overlay").classList.remove("hidden");
   $("dlg-cancel").focus();
@@ -625,6 +683,27 @@ function finish(auto){
   var stats = ranges.map(function(r){return sectionStats(r.sec);});
   var total = stats.reduce(function(s,st){return s+st.score;},0);
   var totalMax = stats.reduce(function(s,st){return s+st.max;},0);
+
+  /* Riwayat: angka yang sama persis dengan layar hasil di bawah. */
+  recordHistory({
+    ts: Date.now(),
+    mode: session.mode,
+    label: session.mode==="full" ? "Simulasi SKD Penuh"
+      : session.mode==="section" ? "Simulasi "+session.section
+      : session.mode==="tryout" ? "Try Out TIU Vol. 2"
+      : "Latihan "+session.section+" · "+session.topic,
+    score: total, max: totalMax,
+    pass: session.mode==="topic" ? null : stats.every(function(st){return st.pass;}),
+    correct: stats.reduce(function(s,st){return s+st.correct;},0),
+    wrong: stats.reduce(function(s,st){return s+st.wrong;},0),
+    empty: stats.reduce(function(s,st){return s+st.empty;},0),
+    totalItems: session.items.length,
+    durationSec: Math.round(usedSec),
+    sections: stats.map(function(st){
+      return {sec:st.sec, score:st.score, max:st.max, pg:st.pg, pass:st.pass,
+              correct:st.correct, wrong:st.wrong, empty:st.empty};
+    })
+  });
 
   var modeLabel = session.mode==="full" ? "Simulasi SKD penuh · 110 soal · 100 menit"
     : session.mode==="section" ? "Simulasi "+session.section+" · "+SECTIONS[session.section].count+" soal · "+SECTIONS[session.section].minutes+" menit"
@@ -778,8 +857,19 @@ function toMenu(){
   $("screen-quiz").classList.add("hidden");
   $("screen-result").classList.add("hidden");
   $("screen-start").classList.remove("hidden");
+  renderHistory();
   window.scrollTo(0,0);
 }
+$("btn-clear-history").onclick=function(){
+  showDialog("Hapus riwayat pengerjaan?",
+    "Semua catatan hasil sesi yang tersimpan di perangkat ini dihapus. Riwayat soal yang sudah muncul (anti-pengulangan) tidak ikut terhapus.",
+    "Ya, hapus riwayat",
+    function(){
+      try{ window.localStorage.removeItem(HISTORY_KEY); }catch(e){}
+      renderHistory();
+    },
+    "Batal");
+};
 $("btn-again").onclick=again;
 $("btn-again2").onclick=again;
 $("btn-menu").onclick=toMenu;
@@ -861,6 +951,7 @@ $("info-ok").onclick = closeInfoDialog;
 $("info-overlay").addEventListener("click", function(e){ if(e.target === $("info-overlay")) closeInfoDialog(); });
 
 renderPickers();
+renderHistory();
 
 /* ---------- PWA: install prompt + service worker (aman kalau file-nya belum ada) ---------- */
 var deferredInstallPrompt = null;
