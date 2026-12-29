@@ -2,19 +2,22 @@
 // Strategy: network-first for documents/scripts/manifest (so weekly bank
 // updates land immediately when online, cache fallback when offline),
 // cache-first for icons. Bump CACHE_VERSION to force a clean cache.
-const CACHE_VERSION = "v9";
+const CACHE_VERSION = "v10";
 const CACHE = "simulasi-skd-" + CACHE_VERSION;
 const PRECACHE = [
   "./",
   "index.html",
   "app.js",
+  "bank-tiu-1.js",
+  "bank-tiu-2.js",
+  "bank-tkp-1.js",
+  "bank-tkp-2.js",
+  "bank-tkp-3.js",
+  "bank-tkp-4.js",
+  "bank-tryout.js",
   "bank-twk-1.js",
   "bank-twk-2.js",
   "bank-twk-3.js",
-  "bank-tiu.js",
-  "bank-tkp-1.js",
-  "bank-tkp-2.js",
-  "bank-tryout.js",
   "img/tiu-to-26.png",
   "img/tiu-to-27.png",
   "img/tiu-to-28.png",
