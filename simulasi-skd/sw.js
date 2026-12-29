@@ -1,45 +1,17 @@
 // Simulasi SKD CPNS service worker.
-// Strategy: network-first for documents/scripts/manifest (so weekly bank
-// updates land immediately when online, cache fallback when offline),
-// cache-first for icons. Bump CACHE_VERSION to force a clean cache.
-const CACHE_VERSION = "v13";
+// Strategy (lazy load): precache hanya shell (index/app/manifest/icons)
+// supaya start screen ringan. Bank soal per bagian + gambar figural
+// di-runtime-cache saat pertama dimuat (network-first untuk bank JS agar
+// update mingguan menang saat online, cache fallback offline; cache-first
+// untuk icons/img). Konsekuensi: bagian yang belum pernah dibuka tidak
+// tersedia offline pertama kali — app menampilkan error + tombol coba lagi.
+// Bump CACHE_VERSION to force a clean cache.
+const CACHE_VERSION = "v14";
 const CACHE = "simulasi-skd-" + CACHE_VERSION;
 const PRECACHE = [
   "./",
   "index.html",
   "app.js",
-  "bank-tiu-1.js",
-  "bank-tiu-2.js",
-  "bank-tiu-3.js",
-  "bank-tiu-4.js",
-  "bank-tiu-5.js",
-  "bank-tkp-1.js",
-  "bank-tkp-10.js",
-  "bank-tkp-2.js",
-  "bank-tkp-3.js",
-  "bank-tkp-4.js",
-  "bank-tkp-5.js",
-  "bank-tkp-6.js",
-  "bank-tkp-7.js",
-  "bank-tkp-8.js",
-  "bank-tkp-9.js",
-  "bank-tryout.js",
-  "bank-twk-1.js",
-  "bank-twk-2.js",
-  "bank-twk-3.js",
-  "bank-twk-4.js",
-  "bank-twk-5.js",
-  "bank-twk-6.js",
-  "img/tiu-to-26.png",
-  "img/tiu-to-27.png",
-  "img/tiu-to-28.png",
-  "img/tiu-to-29.png",
-  "img/tiu-to-30.png",
-  "img/tiu-to-31.png",
-  "img/tiu-to-32.png",
-  "img/tiu-to-33.png",
-  "img/tiu-to-34.png",
-  "img/tiu-to-35.png",
   "manifest.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",
@@ -73,7 +45,7 @@ self.addEventListener("fetch", (event) => {
 
   const isIcon = url.pathname.includes("/icons/") || url.pathname.includes("/img/");
   if (isIcon) {
-    // Cache-first for icons (they change rarely).
+    // Cache-first for icons/figural images (runtime-cached on first view).
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
         const copy = res.clone();
@@ -84,8 +56,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for everything else (HTML/JS/manifest): fresh deploys
-  // and weekly bank updates win online; cache serves offline.
+  // Network-first for shell + bank chunks: fresh deploys and weekly bank
+  // updates win online; runtime cache serves offline after first load.
   event.respondWith(
     fetch(req)
       .then((res) => {

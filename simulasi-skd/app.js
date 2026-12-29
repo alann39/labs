@@ -1,12 +1,16 @@
 "use strict";
-var BANKS = {TWK:[...window.__BANK_TWK_1,...window.__BANK_TWK_2,...window.__BANK_TWK_3,...window.__BANK_TWK_4,...window.__BANK_TWK_5,...window.__BANK_TWK_6],TIU:[...window.__BANK_TIU_1,...window.__BANK_TIU_2,...window.__BANK_TIU_3,...window.__BANK_TIU_4,...window.__BANK_TIU_5],TKP:[...window.__BANK_TKP_1,...window.__BANK_TKP_2,...window.__BANK_TKP_3,...window.__BANK_TKP_4,...window.__BANK_TKP_5,...window.__BANK_TKP_6,...window.__BANK_TKP_7,...window.__BANK_TKP_8,...window.__BANK_TKP_9,...window.__BANK_TKP_10]};
+/* Lazy load bank soal: BANK_MANIFEST (daftar file chunk, jumlah soal, dan
+   topik per bagian) di-inject build-deploy.py. Bank bagian hanya diunduh
+   saat sesi/detail riwayat membutuhkannya, bukan di start screen. */
+var BANK_MANIFEST = {"TWK":{"count":545,"files":["bank-twk-1.js","bank-twk-2.js","bank-twk-3.js","bank-twk-4.js","bank-twk-5.js","bank-twk-6.js"],"vars":["__BANK_TWK_1","__BANK_TWK_2","__BANK_TWK_3","__BANK_TWK_4","__BANK_TWK_5","__BANK_TWK_6"],"topics":[{"name":"Pancasila","count":106},{"name":"UUD 1945","count":102},{"name":"NKRI","count":89},{"name":"Bhinneka Tunggal Ika","count":85},{"name":"Nasionalisme & Bela Negara","count":82},{"name":"Bahasa Indonesia","count":53},{"name":"Integritas","count":28}]},"TIU":{"count":636,"files":["bank-tiu-1.js","bank-tiu-2.js","bank-tiu-3.js","bank-tiu-4.js","bank-tiu-5.js"],"vars":["__BANK_TIU_1","__BANK_TIU_2","__BANK_TIU_3","__BANK_TIU_4","__BANK_TIU_5"],"topics":[{"name":"Penalaran Induktif","count":204},{"name":"Perbandingan Kuantitatif","count":111},{"name":"Numerik","count":198},{"name":"Penalaran Deduktif","count":76},{"name":"Kemampuan Verbal","count":47}]},"TKP":{"count":819,"files":["bank-tkp-1.js","bank-tkp-2.js","bank-tkp-3.js","bank-tkp-4.js","bank-tkp-5.js","bank-tkp-6.js","bank-tkp-7.js","bank-tkp-8.js","bank-tkp-9.js","bank-tkp-10.js"],"vars":["__BANK_TKP_1","__BANK_TKP_2","__BANK_TKP_3","__BANK_TKP_4","__BANK_TKP_5","__BANK_TKP_6","__BANK_TKP_7","__BANK_TKP_8","__BANK_TKP_9","__BANK_TKP_10"],"topics":[{"name":"Pelayanan Publik","count":141},{"name":"Profesionalisme","count":138},{"name":"Jejaring Kerja","count":139},{"name":"Sosial Budaya","count":134},{"name":"Adaptasi TIK","count":135},{"name":"Anti Radikalisme","count":132}]},"TRYOUT":{"count":35,"files":["bank-tryout.js"],"vars":["__TRYOUT_TIU_VOL2"],"topics":[]}};
+var BANKS = {TWK:null, TIU:null, TKP:null};
 var SECTIONS = {
   TWK:{label:"TWK", full:"Tes Wawasan Kebangsaan", count:30, minutes:30, pg:65,  max:150, weighted:false},
   TIU:{label:"TIU", full:"Tes Intelegensia Umum",  count:35, minutes:35, pg:80,  max:175, weighted:false},
   TKP:{label:"TKP", full:"Tes Karakteristik Pribadi", count:45, minutes:30, pg:166, max:225, weighted:true}
 };
 var SECTION_ORDER = ["TWK","TIU","TKP"];
-var TRYOUT_TIU_VOL2 = window.__TRYOUT_TIU_VOL2 || [];
+var TRYOUT_TIU_VOL2 = null;
 var LETTERS = ["A","B","C","D","E"];
 
 function $(id){return document.getElementById(id);}
@@ -24,6 +28,81 @@ function randFloat(){
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(randFloat()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function fmtTime(sec){sec=Math.max(0,Math.round(sec));var m=Math.floor(sec/60),s=sec%60;return m+":"+(s<10?"0":"")+s;}
+/* ---------- lazy load bank per bagian ---------- */
+var bankPromises = {};
+var bankAttempts = {};
+function bankLabel(key){ return key==="TRYOUT" ? "Try Out TIU Vol. 2" : key; }
+function loadScriptFile(src, attempt){
+  return new Promise(function(resolve, reject){
+    var el = document.createElement("script");
+    el.src = attempt>0 ? src+"?retry="+attempt+"-"+Date.now() : src;
+    el.onload = function(){ resolve(); };
+    el.onerror = function(){ el.remove(); reject(new Error(src)); };
+    document.head.appendChild(el);
+  });
+}
+function loadBank(key){
+  if(key==="TRYOUT" && TRYOUT_TIU_VOL2) return Promise.resolve(TRYOUT_TIU_VOL2);
+  if(key!=="TRYOUT" && BANKS[key]) return Promise.resolve(BANKS[key]);
+  if(bankPromises[key]) return bankPromises[key];
+  var man = BANK_MANIFEST[key];
+  if(!man) return Promise.reject(new Error("manifest "+key));
+  bankAttempts[key] = (bankAttempts[key]||0) + 1;
+  var attempt = bankAttempts[key];
+  bankPromises[key] = Promise.all(man.files.map(function(f){ return loadScriptFile(f, attempt-1); }))
+    .then(function(){
+      var items = [];
+      man.vars.forEach(function(v){
+        if(!Array.isArray(window[v])) throw new Error(v);
+        items = items.concat(window[v]);
+      });
+      if(items.length !== man.count) throw new Error(key+" "+items.length+"/"+man.count);
+      if(key==="TRYOUT") TRYOUT_TIU_VOL2 = items; else BANKS[key] = items;
+      delete bankPromises[key];
+      return items;
+    })
+    .catch(function(err){ delete bankPromises[key]; throw err; });
+  return bankPromises[key];
+}
+function ensureBanks(keys){
+  return Promise.all(keys.map(loadBank));
+}
+var loadBusy = false;
+function setLoadStatus(text){
+  var el = $("load-status");
+  if(!el) return;
+  if(text){ el.innerHTML = '<span class="spinner" aria-hidden="true"></span>'+esc(text); el.classList.remove("hidden"); }
+  else el.classList.add("hidden");
+}
+/* Jalankan aksi yang butuh bank: tampilkan status memuat, dan bila unduhan
+   gagal (mis. offline sebelum bank pernah dibuka) tampilkan dialog error
+   dengan tombol Coba lagi. Sesi tidak pernah mulai dengan bank parsial. */
+function withBanks(keys, label, action){
+  if(loadBusy) return;
+  var need = keys.filter(function(k){ return k==="TRYOUT" ? !TRYOUT_TIU_VOL2 : !BANKS[k]; });
+  if(!need.length){ action(); return; }
+  loadBusy = true;
+  var startBtn = $("btn-start");
+  var startHTML = startBtn ? startBtn.innerHTML : "";
+  if(startBtn){ startBtn.disabled = true; startBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Memuat bank soal\u2026'; }
+  setLoadStatus("Memuat bank "+need.map(bankLabel).join(", ")+"\u2026");
+  ensureBanks(keys).then(function(){
+    loadBusy = false;
+    setLoadStatus(null);
+    if(startBtn){ startBtn.disabled = false; startBtn.innerHTML = startHTML; }
+    action();
+  }).catch(function(){
+    loadBusy = false;
+    setLoadStatus(null);
+    if(startBtn){ startBtn.disabled = false; startBtn.innerHTML = startHTML; }
+    showDialog("Bank soal belum bisa dimuat",
+      "Bank soal "+need.map(bankLabel).join(", ")+" belum bisa diunduh. Periksa koneksi internet kamu, lalu coba lagi. "+
+      "Bagian yang sudah pernah dibuka di perangkat ini tetap bisa dipakai offline.",
+      "Coba lagi",
+      function(){ withBanks(keys, label, action); },
+      "Batal");
+  });
+}
 /* ---------- icons (Lucide-style inline SVG) ---------- */
 var ICON_PATHS = {
   info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
@@ -69,6 +148,7 @@ function loadSeen(){
       var parsed = JSON.parse(raw);
       SECTION_ORDER.forEach(function(sec){
         if(!parsed || !Array.isArray(parsed[sec])) return;
+        if(!BANKS[sec]){ seenCache[sec] = parsed[sec].slice(); return; }
         var valid = {};
         BANKS[sec].forEach(function(q){ valid[q.id] = true; });
         var kept = {};
@@ -323,6 +403,14 @@ function entrySection(entry){
 function openHistoryDetail(idx){
   var entry = loadHistory()[idx];
   if(!entry) return;
+  var keys = [];
+  if(entry.detail && Array.isArray(entry.detail.items)){
+    if(entry.mode==="tryout") keys = ["TRYOUT"];
+    else entry.detail.items.forEach(function(d){ if(keys.indexOf(d[0])<0) keys.push(d[0]); });
+  }
+  withBanks(keys, "detail riwayat", function(){ openHistoryDetailLoaded(entry); });
+}
+function openHistoryDetailLoaded(entry){
   var items = historyItems(entry);
   var hasDetail = items !== null;
   if(!hasDetail) items = [];
@@ -352,8 +440,11 @@ var session = null; // {mode, section, topic, items, idx, limitSec, startedAt, t
 var lastRenderedIdx = -1;
 
 function topicsOf(sec){
+  /* Dari manifest build, jadi picker topik jalan tanpa mengunduh bank. */
+  var man = BANK_MANIFEST[sec];
+  if(man && man.topics) return man.topics;
   var seen={}, out=[];
-  BANKS[sec].forEach(function(q){ if(!seen[q.topik]){seen[q.topik]=0;out.push(q.topik);} seen[q.topik]++; });
+  (BANKS[sec]||[]).forEach(function(q){ if(!seen[q.topik]){seen[q.topik]=0;out.push(q.topik);} seen[q.topik]++; });
   return out.map(function(t){return {name:t,count:seen[t]};});
 }
 
@@ -491,6 +582,11 @@ $("btn-start").onclick=function(){ startSession(selMode, selSection, selTopic); 
 
 /* ---------- session ---------- */
 function startSession(mode, section, topic){
+  var keys = mode==="full" ? SECTION_ORDER.slice()
+    : mode==="tryout" ? ["TRYOUT"] : [section];
+  withBanks(keys, "sesi", function(){ startSessionLoaded(mode, section, topic); });
+}
+function startSessionLoaded(mode, section, topic){
   var items=[], limitSec=null;
   if(mode==="full"){
     SECTION_ORDER.forEach(function(sec){
