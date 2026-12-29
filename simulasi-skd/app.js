@@ -248,9 +248,9 @@ function histMeta(e){
   } else if(e.mode==="topic"){
     meta.push(e.correct+"/"+e.totalItems+" maksimal");
   } else if(e.sections && e.sections.length===1 && SECTIONS[e.sections[0].sec] && SECTIONS[e.sections[0].sec].weighted){
-    meta.push(e.correct+" skor 5 dari "+e.totalItems+" soal");
+    meta.push(e.correct+"/"+e.totalItems+" skor 5");
   } else {
-    meta.push(e.correct+" benar dari "+e.totalItems+" soal");
+    meta.push(e.correct+"/"+e.totalItems+" benar");
   }
   if(e.durationSec) meta.push(fmtTime(e.durationSec));
   return meta.join(" · ");
@@ -264,12 +264,12 @@ function renderHistory(){
   var rows = list.map(function(e, idx){
     var d = new Date(e.ts);
     var date = isNaN(d.getTime()) ? "" : d.toLocaleDateString("id-ID", {day:"numeric", month:"short"});
-    var time = isNaN(d.getTime()) ? "" : d.getFullYear()+" · "+("0"+d.getHours()).slice(-2)+"."+("0"+d.getMinutes()).slice(-2);
+    var time = isNaN(d.getTime()) ? "" : '<span class="hist-year">'+d.getFullYear()+" · </span>"+("0"+d.getHours()).slice(-2)+"."+("0"+d.getMinutes()).slice(-2);
     var badge = e.pass===null || e.pass===undefined ? '<span class="hist-nostatus">—</span>'
       : '<span class="badge '+(e.pass?"ok":"no")+'">'+icon(e.pass?"check":"x",13)+(e.pass?"Lulus":"Belum lulus")+'</span>';
     return '<tr class="hist-row" tabindex="0" role="button" data-hist-idx="'+idx+'" '+
       'aria-label="Buka detail '+esc(e.label)+', skor '+e.score+' dari '+e.max+'">'+
-      '<td class="hist-date">'+esc(date)+'<small>'+esc(time)+'</small></td>'+
+      '<td class="hist-date">'+esc(date)+'<small>'+time+'</small></td>'+
       '<td class="hist-modecell"><span class="hist-mode">'+esc(e.label)+'</span>'+
       '<span class="hist-meta">'+esc(histMeta(e))+'</span></td>'+
       '<td class="hist-scorecell"><span class="hist-score">'+e.score+'<small> / '+e.max+'</small></span></td>'+
