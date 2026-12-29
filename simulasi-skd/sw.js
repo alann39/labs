@@ -6,7 +6,7 @@
 // untuk icons/img). Konsekuensi: bagian yang belum pernah dibuka tidak
 // tersedia offline pertama kali — app menampilkan error + tombol coba lagi.
 // Bump CACHE_VERSION to force a clean cache.
-const CACHE_VERSION = "v14";
+const CACHE_VERSION = "v15";
 const CACHE = "simulasi-skd-" + CACHE_VERSION;
 const PRECACHE = [
   "./",

@@ -2,7 +2,7 @@
 /* Lazy load bank soal: BANK_MANIFEST (daftar file chunk, jumlah soal, dan
    topik per bagian) di-inject build-deploy.py. Bank bagian hanya diunduh
    saat sesi/detail riwayat membutuhkannya, bukan di start screen. */
-var BANK_MANIFEST = {"TWK":{"count":545,"files":["bank-twk-1.js","bank-twk-2.js","bank-twk-3.js","bank-twk-4.js","bank-twk-5.js","bank-twk-6.js"],"vars":["__BANK_TWK_1","__BANK_TWK_2","__BANK_TWK_3","__BANK_TWK_4","__BANK_TWK_5","__BANK_TWK_6"],"topics":[{"name":"Pancasila","count":106},{"name":"UUD 1945","count":102},{"name":"NKRI","count":89},{"name":"Bhinneka Tunggal Ika","count":85},{"name":"Nasionalisme & Bela Negara","count":82},{"name":"Bahasa Indonesia","count":53},{"name":"Integritas","count":28}]},"TIU":{"count":636,"files":["bank-tiu-1.js","bank-tiu-2.js","bank-tiu-3.js","bank-tiu-4.js","bank-tiu-5.js"],"vars":["__BANK_TIU_1","__BANK_TIU_2","__BANK_TIU_3","__BANK_TIU_4","__BANK_TIU_5"],"topics":[{"name":"Penalaran Induktif","count":204},{"name":"Perbandingan Kuantitatif","count":111},{"name":"Numerik","count":198},{"name":"Penalaran Deduktif","count":76},{"name":"Kemampuan Verbal","count":47}]},"TKP":{"count":819,"files":["bank-tkp-1.js","bank-tkp-2.js","bank-tkp-3.js","bank-tkp-4.js","bank-tkp-5.js","bank-tkp-6.js","bank-tkp-7.js","bank-tkp-8.js","bank-tkp-9.js","bank-tkp-10.js"],"vars":["__BANK_TKP_1","__BANK_TKP_2","__BANK_TKP_3","__BANK_TKP_4","__BANK_TKP_5","__BANK_TKP_6","__BANK_TKP_7","__BANK_TKP_8","__BANK_TKP_9","__BANK_TKP_10"],"topics":[{"name":"Pelayanan Publik","count":141},{"name":"Profesionalisme","count":138},{"name":"Jejaring Kerja","count":139},{"name":"Sosial Budaya","count":134},{"name":"Adaptasi TIK","count":135},{"name":"Anti Radikalisme","count":132}]},"TRYOUT":{"count":35,"files":["bank-tryout.js"],"vars":["__TRYOUT_TIU_VOL2"],"topics":[]}};
+var BANK_MANIFEST = {"TWK":{"count":695,"files":["bank-twk-1.js","bank-twk-2.js","bank-twk-3.js","bank-twk-4.js","bank-twk-5.js","bank-twk-6.js","bank-twk-7.js","bank-twk-8.js"],"vars":["__BANK_TWK_1","__BANK_TWK_2","__BANK_TWK_3","__BANK_TWK_4","__BANK_TWK_5","__BANK_TWK_6","__BANK_TWK_7","__BANK_TWK_8"],"topics":[{"name":"Pancasila","count":116},{"name":"UUD 1945","count":112},{"name":"NKRI","count":99},{"name":"Bhinneka Tunggal Ika","count":95},{"name":"Nasionalisme & Bela Negara","count":112},{"name":"Bahasa Indonesia","count":93},{"name":"Integritas","count":68}]},"TIU":{"count":636,"files":["bank-tiu-1.js","bank-tiu-2.js","bank-tiu-3.js","bank-tiu-4.js","bank-tiu-5.js"],"vars":["__BANK_TIU_1","__BANK_TIU_2","__BANK_TIU_3","__BANK_TIU_4","__BANK_TIU_5"],"topics":[{"name":"Penalaran Induktif","count":204},{"name":"Perbandingan Kuantitatif","count":111},{"name":"Numerik","count":198},{"name":"Penalaran Deduktif","count":76},{"name":"Kemampuan Verbal","count":47}]},"TKP":{"count":1089,"files":["bank-tkp-1.js","bank-tkp-2.js","bank-tkp-3.js","bank-tkp-4.js","bank-tkp-5.js","bank-tkp-6.js","bank-tkp-7.js","bank-tkp-8.js","bank-tkp-9.js","bank-tkp-10.js","bank-tkp-11.js","bank-tkp-12.js","bank-tkp-13.js"],"vars":["__BANK_TKP_1","__BANK_TKP_2","__BANK_TKP_3","__BANK_TKP_4","__BANK_TKP_5","__BANK_TKP_6","__BANK_TKP_7","__BANK_TKP_8","__BANK_TKP_9","__BANK_TKP_10","__BANK_TKP_11","__BANK_TKP_12","__BANK_TKP_13"],"topics":[{"name":"Pelayanan Publik","count":186},{"name":"Profesionalisme","count":183},{"name":"Jejaring Kerja","count":184},{"name":"Sosial Budaya","count":179},{"name":"Adaptasi TIK","count":180},{"name":"Anti Radikalisme","count":177}]},"TRYOUT":{"count":35,"files":["bank-tryout.js"],"vars":["__TRYOUT_TIU_VOL2"],"topics":[]}};
 var BANKS = {TWK:null, TIU:null, TKP:null};
 var SECTIONS = {
   TWK:{label:"TWK", full:"Tes Wawasan Kebangsaan", count:30, minutes:30, pg:65,  max:150, weighted:false},
@@ -182,7 +182,12 @@ function freshParts(sec, pool){
   pool.forEach(function(q){
     if(rank[q.id] === undefined) unseen.push(q); else seenQs.push(q);
   });
-  shuffle(unseen);
+  /* Opsi-mirip (field mirip) diundi berbobot 9:1 di TWK/TKP agar mayoritas
+     sesi berasal dari pool yang tidak bisa ditebak dari opsi terpanjang. */
+  unseen.sort(function(a,b){
+    var wa=(sec!=="TIU"&&a.mirip)?9:1, wb=(sec!=="TIU"&&b.mirip)?9:1;
+    return Math.pow(randFloat(),1/wb)-Math.pow(randFloat(),1/wa);
+  });
   var jitter = Math.max(4, seen.length * 0.3), key = {};
   seenQs.forEach(function(q){ key[q.id] = rank[q.id] + randFloat() * jitter; });
   seenQs.sort(function(a, b){ return key[a.id] - key[b.id]; });
