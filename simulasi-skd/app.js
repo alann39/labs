@@ -866,8 +866,9 @@ function renderResultScreen(view){
     $("r-sections").innerHTML = view.stats.map(function(st){
       var meta = "PG "+st.pg+" · "+
         (SECTIONS[st.sec].weighted
-          ? st.correct+" skor 5 · "+st.wrong+" skor < 5 · "+st.empty+" kosong"
-          : st.correct+" benar · "+st.wrong+" salah · "+st.empty+" kosong");
+          ? st.correct+" skor 5 · "+st.wrong+" di bawah 5"
+          : st.correct+" benar · "+st.wrong+" salah")+
+        (st.empty ? " · "+st.empty+" kosong" : "");
       return '<div class="secrow"><span class="secname">'+icon(SECTION_ICONS[st.sec],16)+" "+st.sec+'</span>'+
         '<span class="secmeta">'+esc(meta)+'</span>'+
         '<span class="secscore">'+st.score+'<small> / '+st.max+'</small></span>'+
@@ -901,6 +902,11 @@ function renderResultScreen(view){
   $("r-topics-card").classList.toggle("hidden", view.fromHistory && !view.hasDetail);
   $("btn-again").classList.toggle("hidden", !!view.fromHistory);
   $("btn-again2").classList.toggle("hidden", !!view.fromHistory);
+  /* Detail riwayat: satu tombol kembali saja (di atas, sebelum pembahasan);
+     bar aksi bawah disembunyikan agar tidak dobel. Hasil sesi baru tetap
+     punya aksi atas + bawah (Latihan lagi / Kembali ke menu). */
+  $("btn-menu").parentElement.classList.toggle("single", !!view.fromHistory);
+  $("btn-menu2").parentElement.classList.toggle("hidden", !!view.fromHistory);
   var menuLabel = view.fromHistory ? icon("chevron-left",17)+"Kembali ke riwayat" : null;
   if(menuLabel){ $("btn-menu").innerHTML = menuLabel; $("btn-menu2").innerHTML = menuLabel; }
   else if(defaultMenuHTML){ $("btn-menu").innerHTML = defaultMenuHTML; $("btn-menu2").innerHTML = defaultMenuHTML; }

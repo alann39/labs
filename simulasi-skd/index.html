@@ -376,11 +376,24 @@
   .trow .tbar i.bad{background:var(--danger)}
   .trow .tval{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
   .actions{display:grid;gap:8px;margin:4px 0 32px}
-  @media (min-width:560px){.actions{grid-template-columns:1fr 1fr}}
+  @media (min-width:560px){.actions{grid-template-columns:1fr 1fr}.actions.single{grid-template-columns:1fr}}
+  @media (max-width:640px){
+    .secrow{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"name badge score" "meta meta meta";gap:4px 10px}
+    .secrow .secname{grid-area:name;align-self:center}
+    .secrow .secmeta{grid-area:meta;font-size:13px}
+    .secrow .secscore{grid-area:score;justify-self:end}
+    .secrow .badge{grid-area:badge;justify-self:start;align-self:center}
+    .trow{display:grid;grid-template-columns:1fr auto;grid-template-areas:"tname tval" "tbar tbar";gap:6px 12px}
+    .trow .tname{grid-area:tname}
+    .trow .tval{grid-area:tval}
+    .trow .tbar{grid-area:tbar;width:100%}
+    .rev .head{flex-wrap:wrap}
+  }
 
   /* ---------- review ---------- */
   .filters{display:flex;gap:8px;margin:0 0 16px}
-  .filters .chip{flex:1}
+  .filters .chip{flex:1;min-width:0;justify-content:center;text-align:center}
+  @media (max-width:640px){.filters .chip{padding:10px 6px;font-size:13px;gap:4px}}
   .rev{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-panel);padding:20px;margin-bottom:12px}
   .rev .head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
   .rev .head .no{font-weight:500;font-variant-numeric:tabular-nums}
